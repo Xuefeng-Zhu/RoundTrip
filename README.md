@@ -18,7 +18,7 @@ Use Node.js 24 and Python 3.11+ on macOS or Linux. Python is required for the Pa
 npm ci --ignore-scripts
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
 npm test
 npm run compare
 ```
