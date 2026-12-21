@@ -26,8 +26,7 @@ const parseCents = (v) => {
   if (!/^[+-]?\d+(?:\.\d*)?$/.test(s)) return null;
   const neg = s[0] === "-";
   const [whole, dec = ""] = s.replace(/^[+-]/, "").split(".");
-  const frac = dec.replace(/0+$/, "");
-  if (frac.length > 2) return null;
+  if (/[1-9]/.test(dec.slice(2))) return null;
   const cents = BigInt(whole) * 100n + BigInt((dec + "00").slice(0, 2));
   return neg ? -cents : cents;
 };

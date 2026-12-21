@@ -72,9 +72,12 @@ export function createCrew(env = process.env) {
 }
 
 const stripFence = (text) => {
-  const t = text.trim();
-  const m = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return m ? m[1].trim() : t;
+  let t = text.trim();
+  if (t.startsWith("```") && t.endsWith("```")) {
+    t = t.slice(3, -3).trim();
+    t = t.replace(/^json/i, "").trim();
+  }
+  return t;
 };
 function parsePolicy(text) {
   let obj;

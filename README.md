@@ -67,7 +67,13 @@ The same run resumes at verify. Omega checkpoints record the next node. Atomic s
 
 ## SonarQube Cloud
 
-Import the public repository into SonarQube Cloud with automatic analysis enabled on main. Keep the event quality gate unchanged. To attach a check, set `ROUNDTRIP_SONAR_PROJECT` to the public project key before starting a run from a clean Git checkout. Use the same setting and revision when resuming.
+[RoundTrip on SonarQube Cloud](https://sonarcloud.io/dashboard?id=Xuefeng-Zhu_RoundTrip) uses automatic analysis and the built-in Sonar way quality gate. The first scan established the baseline. Tirion addressed three S8786 findings in the policy reader, report filename formatter and cents comparison.
+
+To include the live gate result in an otherwise offline demo, run this from a clean checkout of the analyzed main revision. Use the same project key and revision when resuming.
+
+```sh
+ROUNDTRIP_SONAR_PROJECT=Xuefeng-Zhu_RoundTrip node src/cli.mjs demo --out runs/gate
+```
 
 [Gate lookup](src/gate.mjs) requires the latest main analysis revision to match local HEAD and queries its analysis ID. A missing key displays UNCHECKED. A configured project without a matching public analysis displays UNVERIFIED and blocks the result. The gate covers the source revision. The proposed JSON policy is separately checked locally.
 

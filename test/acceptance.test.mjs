@@ -242,3 +242,18 @@ test("reviewer cannot override an unchecked gate, negative control or a regressi
   summary.allTextNegativeControl.observedNumericTypeFailures = 1;
   assert.equal(decideReview(summary, "INVESTIGATE").verdict, "blocked");
 });
+
+test("witness ignores trailing fractional zeros but catches sub-cent values", async () => {
+  const raw = header + "AB,00501,12.30,paid";
+  const sheet = await convert(raw);
+  const check = (amount) => inspect(raw.replace("12.30", amount), sheet);
+  assert.deepEqual((await check("12.30000")).findings, []);
+  assert.equal((await check("12.30001")).findings[0].field, "amount");
+});
+
+test("download names retain internal separators and strip padding", () => {
+  const filename = (runId) =>
+    render({ runId }, []).match(/data-filename="([^"]+)"/)[1];
+  assert.equal(filename("--qa / 01--"), "roundtrip-qa-01.json");
+  assert.equal(filename("----"), "roundtrip-report.json");
+});

@@ -338,8 +338,12 @@ export function render(report, events) {
   const gate = r.gate && typeof r.gate === "object" ? r.gate.status : r.gate;
   const pair = remaining.length ? null : findPair(findings);
   const runId = str(r.runId) || "report";
-  const safeId =
-    runId.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "report";
+  const sanitized = runId.replace(/[^A-Za-z0-9._-]+/g, "-");
+  let start = 0;
+  let end = sanitized.length;
+  while (start < end && sanitized[start] === "-") start++;
+  while (end > start && sanitized[end - 1] === "-") end--;
+  const safeId = sanitized.slice(start, end) || "report";
   const ordersTested = before.orders ?? after.orders;
   const started = r.startedAt
     ? `Started ${fmtTime(r.startedAt)}`
