@@ -29,12 +29,12 @@ const NOTES = [
   "café order — attaché slip",
   "🎉 party pack 🎂 for the night shift",
   "note line one\nnote line two",
-  "due 3/4/2026, before noon",
+  "NA",
   "shipped 2026-12-21, signed by Jó",
   'coupon "25% off" applied',
   "много спасибо, действительно",
-  "💡 bulbs + ümlauts, spare parts",
-  "recurring 1st, monthly",
+  "",
+  "NULL",
 ];
 
 const esc = (value) => {

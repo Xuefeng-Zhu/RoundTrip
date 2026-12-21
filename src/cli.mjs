@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Concise Node 24 ESM CLI for the RoundTrip night-shift experiment.
 //
-//   node src/cli.mjs demo  [--out PATH] [--input PATH] [--pause-before STEP]
-//   node src/cli.mjs shift --out PATH [--live] [--input PATH]
+//   node src/cli.mjs demo  [--adapter exceljs|json|pandas|all] [--out PATH] [--input PATH] [--pause-before STEP]
+//   node src/cli.mjs shift [--adapter exceljs|json|pandas|all] --out PATH [--live] [--input PATH]
 //                          [--minutes 370] [--pause-before STEP]
 //
 // A run directory holds persistent run.json (runId + start time + config),
@@ -28,11 +28,15 @@ import { corpus } from "./corpus.mjs";
 import { runCrew } from "./workflow.mjs";
 import { buildSteps } from "./pipeline.mjs";
 import { sweep } from "./sweep.mjs";
+import { selectAdapters, artifact } from "./adapters/index.mjs";
+import { makeWire } from "./adapters/json.mjs";
+import { validateSource } from "./converter.mjs";
+import { renderComparison } from "./comparison.mjs";
 import { render } from "./report.mjs";
 
 const USAGE = [
-  "usage: node src/cli.mjs demo  [--out PATH] [--input PATH] [--pause-before STEP]",
-  "       node src/cli.mjs shift --out PATH [--live] [--input PATH]",
+  "usage: node src/cli.mjs demo  [--adapter exceljs|json|pandas|all] [--out PATH] [--input PATH] [--pause-before STEP]",
+  "       node src/cli.mjs shift [--adapter exceljs|json|pandas|all] --out PATH [--live] [--input PATH]",
   "                              [--minutes 370] [--pause-before STEP]",
 ].join("\n");
 
@@ -49,7 +53,8 @@ function parseArgs(argv) {
   }
   const args = {
     command,
-    out: command === "demo" ? "runs/demo" : undefined,
+    out: undefined,
+    adapter: "exceljs",
     live: false,
     input: undefined,
     minutes: 370,
@@ -63,6 +68,7 @@ function parseArgs(argv) {
       return rest[++i];
     };
     if (flag === "--out") args.out = value();
+    else if (flag === "--adapter") args.adapter = value();
     else if (flag === "--live") args.live = true;
     else if (flag === "--input") args.input = value();
     else if (flag === "--minutes") {
@@ -73,6 +79,9 @@ function parseArgs(argv) {
     } else if (flag === "--pause-before") args.pauseBefore = value();
     else throw new UsageError(`unknown option ${JSON.stringify(flag)}`);
   }
+  if (!args.out && command === "demo")
+    args.out =
+      args.adapter === "exceljs" ? "runs/demo" : "runs/demo-" + args.adapter;
   if (!args.out) throw new UsageError("shift requires --out PATH");
   args.project = process.env.ROUNDTRIP_SONAR_PROJECT || null;
   args.revision = null;
@@ -90,6 +99,7 @@ function parseArgs(argv) {
         "src",
         "package.json",
         "package-lock.json",
+        "requirements.txt",
       )
     )
       throw new UsageError("Commit source changes before checking SonarQube.");
@@ -234,6 +244,7 @@ const stateFile = (dir) => join(dir, "run.json");
 // excluded: the whole point is to restart without it after a SIGKILL.
 const configOf = (args) => ({
   command: args.command,
+  adapter: args.adapter,
   project: args.project,
   revision: args.revision,
   input: args.input ?? null,
@@ -326,15 +337,14 @@ function wrapSteps(steps, { log, pauseBefore }) {
 // --------------------------------------------------------------------- main
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-const files = [
-  "original.csv",
-  "baseline.xlsx",
-  "all-text.xlsx",
-  "repaired.xlsx",
-  "proposed-policy.json",
-  "report.html",
-];
-function manifest(dir) {
+function manifest(dir, adapterId) {
+  const adapters = selectAdapters(adapterId);
+  const files = ["original.csv", "proposed-policy.json", "report.html"];
+  for (const adapter of adapters) {
+    for (const mode of ["baseline", "control", "repair"])
+      files.push(artifact(adapter, mode, adapters.length > 1));
+  }
+  if (adapters.some((a) => a.id === "json")) files.push("wire.json");
   return Object.fromEntries(
     files.map((name) => [name, digest(readFileSync(join(dir, name)))]),
   );
@@ -352,7 +362,7 @@ function complete(dir, args, csv) {
       (k) => JSON.stringify(completed.value[k]) !== JSON.stringify(report[k]),
     ) ||
     JSON.stringify(tryReadJson(join(dir, "manifest.json"))) !==
-      JSON.stringify(manifest(dir))
+      JSON.stringify(manifest(dir, args.adapter))
   )
     throw new Error("Corrupt completed run");
   console.log(`run ${report.runId} is already complete (${report.mode})`);
@@ -360,6 +370,7 @@ function complete(dir, args, csv) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  const adapters = selectAdapters(args.adapter);
   const dir = args.out;
   mkdirSync(dir, { recursive: true });
   const reportFile = join(dir, "report.json");
@@ -371,12 +382,19 @@ async function main() {
     if (existsSync(reportFile)) return complete(dir, args, csv);
     const state = loadOrCreateState(dir, args, csv);
 
+    validateSource(csv);
     const save = makeSave(dir);
+    if (
+      adapters.some((a) => a.id === "json") &&
+      !existsSync(join(dir, "wire.json"))
+    )
+      save("wire.json", makeWire(csv));
     if (!existsSync(join(dir, "original.csv"))) save("original.csv", csv);
 
     const writeEvent = makeLog(dir);
     const log = (event) => writeEvent({ ...event, runId: state.runId });
     const base = buildSteps({
+      adapters,
       csv,
       live: args.live,
       save,
@@ -395,6 +413,7 @@ async function main() {
               run: async (previous) => ({
                 ...previous,
                 shift: await sweep({
+                  adapters,
                   dir,
                   minutes: args.minutes,
                   policy: previous.policy,
@@ -424,8 +443,9 @@ async function main() {
       startedAt: state.startedAt,
       endedAt: new Date().toISOString(),
     };
-    save("report.html", render(report, readEvents(dir).slice(-350)));
-    atomicWriteJson(join(dir, "manifest.json"), manifest(dir));
+    const renderer = args.adapter === "exceljs" ? render : renderComparison;
+    save("report.html", renderer(report, readEvents(dir).slice(-350)));
+    atomicWriteJson(join(dir, "manifest.json"), manifest(dir, args.adapter));
     save("report.json", `${JSON.stringify(report)}\n`); // last: marks completion
     console.log(
       `complete: run ${report.runId} (${report.mode}) written to ${dir}`,

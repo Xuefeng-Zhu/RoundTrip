@@ -1,40 +1,61 @@
 # RoundTrip
 
-Two different orders arrive in the same spreadsheet with the same ID. RoundTrip reproduces the collision, proposes a column policy, writes an actual workbook, then reopens it to check every row against the original CSV.
+RoundTrip checks whether a transformation silently changes your data. One CSV travels through ExcelJS, JavaScript JSON and Pandas. An Omega crew diagnoses the losses, asks Tirion for a constrained column policy and checks the repaired exports against the original values.
 
-| From the CSV | ExcelJS default import | Repaired XLSX |
-| --- | --- | --- |
-| `123456789012345678` | `123456789012345680` | `123456789012345678` |
-| `123456789012345679` | `123456789012345680` | `123456789012345679` |
+| Pipeline | Example from the same 12 orders | Baseline findings | After repair |
+| --- | --- | ---: | ---: |
+| ExcelJS | Two different IDs ending in 678 and 679 become the same numeric cell value | 36 | 0 |
+| JavaScript JSON | Parsing an exact integer token rounds it before serialization | 22 | 0 |
+| Pandas | `00501` becomes `501`. The strings `NA`, `NULL` and an empty note all become missing values | 15 | 0 |
 
-The sample has **12 orders, 2 distinct IDs after default conversion, 12 after repair**. Storing every field as text also preserves IDs, but breaks numeric aggregation. The verifier rejects all 12 text amounts. The repaired cells sum to 4,495.99.
+These are measured findings on synthetic data. A single row can have multiple findings. The all-text control preserves identifiers but fails all 12 amount checks in each pipeline. The repaired amounts sum to 4,495.99.
 
-## Try it locally
+## Compare the pipelines
 
-Use Node.js 24 on macOS or Linux. The demo uses deterministic suggestions, the real Omega workflow, ExcelJS and a synthetic order file. It requires no model account.
+Use Node.js 24 and Python 3.11+ on macOS or Linux. Python is required for the Pandas adapter and the full test suite. The individual ExcelJS and JSON demos only need Node.
 
 ```sh
 npm ci --ignore-scripts
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 npm test
-npm run demo
+npm run compare
 ```
 
-Open **runs/demo/report.html** locally. Switch between Before and After, compare the negative control, filter findings by field or download the run JSON. The directory contains the original CSV, three workbooks, a proposed policy, checkpoints and a timestamped event log. Compare the artifacts with `manifest.json`.
-
-For another file, use a new output directory.
+Open **runs/demo-all/report.html** locally. Select a pipeline to compare source, baseline and repaired values. Inspect the findings and the all-text control, or download the report JSON. The demo performs real transformations and runs the Omega workflow with deterministic agent responses. No account is needed.
 
 ```sh
-node src/cli.mjs demo --input orders.csv --out runs/orders
+npm run demo
+node src/cli.mjs demo --adapter json
+node src/cli.mjs demo --adapter pandas
+node src/cli.mjs demo --adapter all --input orders.csv --out runs/orders
+node src/cli.mjs shift --adapter all --minutes 0.12 --out runs/short
 ```
+
+Use `ROUNDTRIP_PYTHON` to select a Python interpreter outside the active environment. The default adapter is `exceljs`. An all-pipeline run stores separate baseline, all-text and repaired files in each adapter's subdirectory. JSON runs also save `wire.json` with the original integer literals. Reuse a run directory only with the same options, inputs and version.
+
+- ExcelJS writes XLSX workbooks and loads them back from bytes.
+- The JSON fixture emits exact unquoted integer identifiers with Node's `JSON.rawJSON`. The repair uses the reviver's `context.source` to retain their digits as strings. It requires the original payload. Lost digits cannot be recovered from an already rounded number.
+- Pandas reads the CSV in a Python subprocess. The baseline pins only the ID column to text. The repair disables default missing-value recognition, reads text explicitly and converts the monetary column. A typed JSON matrix captures each DataFrame for comparison.
 
 The exact header is `order_id,zip,amount,note` in that order. Use UTF-8, unique string IDs, text ZIP codes, plain signed amounts with at most 12 integer digits and two fractional digits, and CSV quoting for notes. Currency symbols, exponents, negative zero and ambiguous decimal formats are rejected. Workbooks are built in memory. Use small, non-sensitive inputs. The input, reports and checkpoint state contain row data.
 
+## Bring your own transformation
+
+Run `node examples/catalog.mjs` for a product table with SKU strings, booleans, empty descriptions, nulls and stock counts. [The example](examples/catalog.mjs) intentionally converts types in its baseline and demonstrates a lossless path.
+
+[Define an adapter](src/adapters/index.mjs) with an ID, display label, file extension, `encode(source, mode, policy)` returning bytes or text and `decode(data)` returning an array of rows with a header. Both methods may be asynchronous. Modes are `baseline`, `control` and `repair`. Use trusted local code only.
+
+- [auditTable](src/adapters/table.mjs) accepts a table with arbitrary unique string headers. It checks ordered rows, missing or extra columns, types and exact scalar values. Run it on the original typed data before a lossy conversion. It does not infer business rules or generate repairs for arbitrary schemas.
+- [auditAdapter](src/adapters/index.mjs) and [buildSteps](src/pipeline.mjs) accept custom adapters for the four-field order CSV. For a trusted Node integration pass the adapter list to `buildSteps`. The CLI exposes only the built-in adapters. Monetary comparison uses source cents and checks that output amounts remain numeric.
+
 ## What runs overnight
 
-1. **Scan** runs ExcelJS 4.4.0's default CSV reader and writes an XLSX. A separate verifier parses the source CSV and reads the workbook back.
+1. **Scan** runs the selected pipelines. A separate verifier parses the source CSV and compares each decoded output.
 2. **Scout** uses an Omega agent to diagnose the aggregate symptoms. **Tirion** receives the diagnosis and schema requirements in an empty temporary workspace. It proposes a four-field JSON policy. An allowlist rejects extra fields and unsafe mappings.
-3. **Verify** applies the proposed policy to the original source, writes a separate all-text control, reopens both and checks ID uniqueness, exact text, row counts, cell types and money against source cents.
-4. **Sweep** generates 512 fresh synthetic orders per seed and tests baseline and repaired exports. Cases include 16–20 digit identifiers, refunds, upper-bound amounts, padded ZIPs, multiline text, whitespace and Unicode. Each batch advances a durable cursor. A repaired discrepancy halts the sweep. Hourly model checks receive aggregates only.
+3. **Verify** applies the proposed policy to the original source, writes a separate all-text control, decodes each result and checks ID uniqueness, exact text, row counts, cell types and money against source cents.
+4. **Sweep** generates 512 fresh synthetic orders per seed and tests baseline and repaired exports. Cases include 16–20 digit identifiers, refunds, upper-bound amounts, padded ZIPs, multiline text, whitespace and Unicode. Each batch advances one durable cursor after every selected pipeline finishes. Orders are counted once per batch. ID losses are summed across pipelines and broken out in the report. A repaired discrepancy halts the sweep. Hourly model checks receive aggregates only.
 5. **Reviewer** chooses a follow-up action after the sweep. The program checks it against the measured facts. A mismatch, unavailable reviewer, failed data check or failed configured gate blocks the result. A clean run still needs human approval. RoundTrip never merges code or overwrites the source.
 
 [Workflow](src/workflow.mjs) uses the Future AGI Omega AgentWorkflowRunner. [Live agents](src/agents.mjs) use Fireworks Nexus Auto as the model provider. Install and configure Tirion for the Fireworks profile and provide `FIREWORKS_API_KEY` via the process environment. With an authenticated Nexus CLI, run the following in a private shell with tracing off.
@@ -44,10 +65,10 @@ export FIREWORKS_API_KEY="$(nexus key export)"
 export TIRION_BUILD_PROVIDER_PROFILE=fireworks
 export TIRION_BUILD_BASE_MODEL=auto
 node src/cli.mjs shift --minutes 0.05 --live --out runs/smoke
-npm run shift
+node src/cli.mjs shift --adapter all --minutes 370 --out runs/night-all --live
 ```
 
-The last command runs a 370-minute sweep in `runs/night`. Live runs consume inference credits. The sweep always uses generated data, even if the initial sample comes from `--input`. Timing uses elapsed process time across saved batches. The log records wall-clock timestamps. A short test provides no evidence of six hours of operation.
+The last command runs a 370-minute sweep in `runs/night-all`. Live runs consume inference credits. The sweep always uses generated data, even if the initial sample comes from `--input`. Timing uses elapsed process time across saved batches. The log records wall-clock timestamps. A short test provides no evidence of six hours of operation.
 
 ## Pull the plug
 
@@ -79,8 +100,10 @@ ROUNDTRIP_SONAR_PROJECT=Xuefeng-Zhu_RoundTrip node src/cli.mjs demo --out runs/g
 
 ## Evidence and scope
 
+- [Three-pipeline recovery log](evidence/adapters.jsonl) and [results](evidence/adapters.json) record a separate short live test on the adapter branch. After an actual SIGKILL, verification resumed without repeating Scout or Tirion. Each pipeline processed the same 6,144 generated orders across 12 batches with zero remaining discrepancies. Sonar was unchecked for this local test. The earlier long-running ExcelJS workflow and this test are distinct.
+
 - [Recovery log](evidence/recovery.jsonl) and [measured output](evidence/recovery.json) come from a short live run on synthetic data. A SIGKILL after repair was followed by a fresh process. Scan, Scout and repair each started once. The three-second sweep checked 22,528 orders in 44 batches, measured 11,812 lost distinct IDs in the default export and zero repaired discrepancies. The gate was unchecked.
 - [Tirion build record](evidence/tirion-build.json) lists successful patch operations by session from Tirion's JSONL stream. Raw prompts, transcripts, credentials and local paths are omitted. Tirion was the primary coding agent for the implementation. Codex coordinated the work, integrated modules, adjusted the checks and report, and performed independent acceptance.
-- These are controlled ExcelJS tests on synthetic orders. No merchant data or upstream changes are involved. A local round trip cannot guarantee how every spreadsheet client will display or edit a workbook.
+- These are controlled tests on synthetic orders. No merchant data or upstream changes are involved. A local round trip cannot guarantee how every spreadsheet client will display or edit a workbook.
 
 Built for [Night Shift](https://www.wemakedevs.org/hackathons/nightshift). [MIT license](LICENSE).

@@ -122,5 +122,71 @@
       "search_replace src/report.mjs": 1,
       "search_replace src/witness.mjs": 1
     }
+  },
+  {
+    "session_id": "sess_6ea62e190241ac88",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T23:04:52.089000+00:00",
+    "successful_patch_operations": {
+      "search_replace src/witness.mjs": 3
+    }
+  },
+  {
+    "session_id": "sess_07339f7a7cc6fb64",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T23:04:52.090000+00:00",
+    "successful_patch_operations": {
+      "create_file src/adapters/pandas.mjs": 1,
+      "create_file src/adapters/pandas_worker.py": 1
+    }
+  },
+  {
+    "session_id": "sess_a0a1e0f37352d761",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T23:04:52.090000+00:00",
+    "successful_patch_operations": {
+      "create_file src/adapters/json.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_5b9328ec4e58087e",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T23:06:31.225000+00:00",
+    "successful_patch_operations": {
+      "create_file src/adapters/index.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_e1a2587de85a3ed9",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T23:06:31.225000+00:00",
+    "successful_patch_operations": {
+      "create_file src/comparison.mjs": 1,
+      "search_replace src/comparison.mjs": 2
+    }
+  },
+  {
+    "session_id": "sess_1440d729f837df17",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T23:06:31.225000+00:00",
+    "successful_patch_operations": {
+      "create_file src/pipeline.mjs": 1,
+      "search_replace src/pipeline.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_c60a169ac2a505f4",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T23:09:54.396000+00:00",
+    "successful_patch_operations": {
+      "create_file src/adapters/table.mjs": 1
+    }
   }
 ]

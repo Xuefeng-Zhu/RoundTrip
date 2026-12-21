@@ -74,7 +74,7 @@ export async function allText(csvText) {
   return workbook.xlsx.writeBuffer();
 }
 
-export async function convert(csvText, policy = DEFAULT_POLICY) {
+export function validateSource(csvText, policy = DEFAULT_POLICY) {
   const types = validatePolicy(policy);
   let header;
   const records = parse(csvText, {
@@ -89,6 +89,11 @@ export async function convert(csvText, policy = DEFAULT_POLICY) {
         : record[column],
     ),
   );
+  return { header, rows };
+}
+
+export async function convert(csvText, policy = DEFAULT_POLICY) {
+  const { header, rows } = validateSource(csvText, policy);
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Sheet1");
   sheet.addRow(header);

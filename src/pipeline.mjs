@@ -1,7 +1,6 @@
 import { checkGate } from "./gate.mjs";
-import { baseline, allText, convert } from "./converter.mjs";
-import { inspect } from "./witness.mjs";
 import { createCrew, requestRepair } from "./agents.mjs";
+import { auditAdapter, excelAdapter } from "./adapters/index.mjs";
 
 const EXPECTED_POLICY = Object.freeze({
   order_id: "text",
@@ -13,16 +12,51 @@ const EXPECTED_POLICY = Object.freeze({
 const SCHEMA_DESCRIPTION =
   "order_id: text, zip: text, amount: decimal, note: text";
 
-function buildSummary(result) {
+function countFindingsByField(findings) {
+  const counts = {};
+  for (const finding of findings ?? []) {
+    const field = finding?.field ?? "unknown";
+    counts[field] = (counts[field] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function buildScoutSummary(pipelines) {
+  return {
+    schema: SCHEMA_DESCRIPTION,
+    pipelines: pipelines.map(({ label, before }) => ({
+      label,
+      counts: {
+        orders: before.orders,
+        distinctIds: before.distinctIds,
+        amountsNumeric: before.amountsNumeric,
+        findings: before.findings.length,
+      },
+      fields: countFindingsByField(before.findings),
+    })),
+  };
+}
+
+function aggregateSummary(pipelines, key) {
+  const results = pipelines.map((pipeline) => pipeline[key]);
   return {
     schema: SCHEMA_DESCRIPTION,
     counts: {
-      orders: result.orders,
-      distinctIds: result.distinctIds,
-      amountsNumeric: result.amountsNumeric,
-      findings: result.findings.length,
+      orders: results.reduce((sum, result) => sum + result.orders, 0),
+      distinctIds: results.reduce((sum, result) => sum + result.distinctIds, 0),
+      amountsNumeric: results.every((result) => result.amountsNumeric),
+      findings: results.reduce(
+        (sum, result) => sum + result.findings.length,
+        0,
+      ),
     },
   };
+}
+
+function countNumericTypeFailures(findings) {
+  return (findings ?? []).filter(
+    (finding) => finding.field === "amount" && finding.code === "TYPE_MISMATCH",
+  ).length;
 }
 
 function assertPolicy(policy) {
@@ -56,10 +90,15 @@ function offlineDiagnosis() {
 
 export function decideReview(summary, recommendation) {
   const control = summary.allTextNegativeControl;
+  const perAdapterMismatch = control.perAdapter?.some(
+    (entry) => entry.observed !== entry.expected,
+  );
   const broken =
     summary.repaired.counts.findings > 0 ||
     Boolean(summary.shift?.remaining) ||
-    control.observedNumericTypeFailures !== control.expectedNumericTypeFailures;
+    control.observedNumericTypeFailures !==
+      control.expectedNumericTypeFailures ||
+    perAdapterMismatch;
   const expected = broken
     ? "INVESTIGATE"
     : summary.sonar === "OK"
@@ -68,11 +107,11 @@ export function decideReview(summary, recommendation) {
   const matched = recommendation === undefined || recommendation === expected;
   const notes = {
     INVESTIGATE:
-      "Compare the repaired workbook with the source and inspect the all-text control before proceeding.",
+      "Compare the repaired output with the source and inspect the all-text control before proceeding.",
     CHECK_SONAR:
       "Check the SonarQube analysis for this commit before approving the column mapping.",
     INSPECT_POLICY:
-      "Review the proposed column types and both workbooks before applying this change.",
+      "Review the proposed column types and all outputs before applying this change.",
   };
   const review = { notes: [notes[expected]] };
   if (!matched)
@@ -89,8 +128,21 @@ export function decideReview(summary, recommendation) {
   };
 }
 
-export function buildSteps({ csv, live, save, project, revision }) {
+export function buildSteps({
+  csv,
+  live,
+  save,
+  project,
+  revision,
+  adapters = [excelAdapter],
+}) {
+  if (
+    !adapters.length ||
+    new Set(adapters.map((a) => a.id)).size !== adapters.length
+  )
+    throw new Error("Expected unique adapters");
   let crew = null;
+  const multiple = adapters.length > 1;
 
   const getCrew = () => {
     if (!crew) crew = createCrew();
@@ -101,16 +153,25 @@ export function buildSteps({ csv, live, save, project, revision }) {
     {
       name: "scan",
       run: async () => {
-        const baselineBuffer = await baseline(csv);
-        save("baseline.xlsx", baselineBuffer);
-        const before = await inspect(csv, baselineBuffer);
-        return { before };
+        const pipelines = [];
+        for (const adapter of adapters) {
+          const before = await auditAdapter(
+            adapter,
+            csv,
+            "baseline",
+            undefined,
+            save,
+            multiple,
+          );
+          pipelines.push({ id: adapter.id, label: adapter.label, before });
+        }
+        return { pipelines };
       },
     },
     {
       name: "scout",
       run: async (previous) => {
-        const summary = buildSummary(previous.before);
+        const summary = buildScoutSummary(previous.pipelines);
         const diagnosis = live
           ? await getCrew().diagnose(summary)
           : offlineDiagnosis();
@@ -125,6 +186,9 @@ export function buildSteps({ csv, live, save, project, revision }) {
               schema:
                 "Order numbers and postal codes must retain all digits, notes must not be coerced, monetary amounts must support SUM",
               diagnosis: previous.diagnosis,
+              adapterNames: adapters.map(
+                (adapter) => adapter.label ?? adapter.id,
+              ),
             })
           : { ...EXPECTED_POLICY };
         const policy = assertPolicy(proposed);
@@ -135,29 +199,66 @@ export function buildSteps({ csv, live, save, project, revision }) {
     {
       name: "verify",
       run: async (previous) => {
-        const allTextBuffer = await allText(csv);
-        save("all-text.xlsx", allTextBuffer);
-        const allTextInspection = await inspect(csv, allTextBuffer);
-        const repairedBuffer = await convert(csv, previous.policy);
-        save("repaired.xlsx", repairedBuffer);
-        const after = await inspect(csv, repairedBuffer);
-        return { ...previous, allTextInspection, after };
+        const pipelines = [];
+        for (let index = 0; index < adapters.length; index++) {
+          const adapter = adapters[index];
+          const prior = previous.pipelines[index];
+          const controlInspection = await auditAdapter(
+            adapter,
+            csv,
+            "control",
+            undefined,
+            save,
+            multiple,
+          );
+          const after = await auditAdapter(
+            adapter,
+            csv,
+            "repair",
+            previous.policy,
+            save,
+            multiple,
+          );
+          pipelines.push({
+            id: prior.id,
+            label: prior.label,
+            before: prior.before,
+            control: controlInspection.findings,
+            after,
+          });
+        }
+        return { ...previous, pipelines };
       },
     },
     {
       name: "review",
       run: async (previous) => {
         const gate = await checkGate(project, revision);
+        const pipelines = previous.pipelines;
+        const perAdapter = pipelines.map((pipeline) => {
+          const expected = pipeline.after.orders;
+          const observed = countNumericTypeFailures(pipeline.control);
+          return {
+            id: pipeline.id,
+            label: pipeline.label,
+            expected,
+            observed,
+          };
+        });
         const summary = {
           phase: "final",
-          baseline: buildSummary(previous.before),
-          repaired: buildSummary(previous.after),
+          baseline: aggregateSummary(pipelines, "before"),
+          repaired: aggregateSummary(pipelines, "after"),
           allTextNegativeControl: {
-            expectedNumericTypeFailures: previous.before.orders,
-            observedNumericTypeFailures:
-              previous.allTextInspection.findings.filter(
-                (f) => f.field === "amount" && f.code === "TYPE_MISMATCH",
-              ).length,
+            expectedNumericTypeFailures: perAdapter.reduce(
+              (sum, entry) => sum + entry.expected,
+              0,
+            ),
+            observedNumericTypeFailures: perAdapter.reduce(
+              (sum, entry) => sum + entry.observed,
+              0,
+            ),
+            perAdapter,
           },
           lossesMeaning: "IDs lost in baseline only",
           remainingMeaning: "Repaired discrepancies",
@@ -172,18 +273,27 @@ export function buildSteps({ csv, live, save, project, revision }) {
             recommendation = null;
           }
         }
-        return {
-          ...decideReview(summary, recommendation),
+        const decision = decideReview(summary, recommendation);
+        const result = {
+          ...decision,
           shift: previous.shift,
-          before: previous.before,
-          after: previous.after,
-          findings: previous.before?.findings,
-          remaining: previous.after?.findings,
-          control: previous.allTextInspection?.findings,
+          pipelines,
           policy: previous.policy,
           diagnosis: previous.diagnosis,
           gate,
         };
+        if (pipelines.length === 1) {
+          const [pipeline] = pipelines;
+          return {
+            ...result,
+            before: pipeline.before,
+            after: pipeline.after,
+            findings: pipeline.before?.findings,
+            remaining: pipeline.after?.findings,
+            control: pipeline.control,
+          };
+        }
+        return result;
       },
     },
   ];

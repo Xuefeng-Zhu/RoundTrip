@@ -7,14 +7,31 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { corpus } from "./corpus.mjs";
-import { baseline, convert } from "./converter.mjs";
-import { inspect } from "./witness.mjs";
+import { auditAdapter, excelAdapter } from "./adapters/index.mjs";
 
 const BATCH_SIZE = 512;
 const START_SEED = 1000;
 const CHECKPOINT_FILE = "sweep.json";
 
-function readCheckpoint(file) {
+function totalsMatch(state, adapters) {
+  const items = adapters.map((a) => state.perAdapter?.[a.id]);
+  if (
+    !items.every(
+      (item) =>
+        item &&
+        ["losses", "remaining", "baselineFindings"].every(
+          (k) => Number.isSafeInteger(item[k]) && item[k] >= 0,
+        ) &&
+        item.losses <= state.orders,
+    )
+  )
+    return false;
+  return ["losses", "remaining"].every(
+    (k) => items.reduce((n, v) => n + v[k], 0) === state[k],
+  );
+}
+
+function readCheckpoint(file, adapters) {
   try {
     const state = JSON.parse(readFileSync(file, "utf8"));
     if (
@@ -27,7 +44,9 @@ function readCheckpoint(file) {
         "nextSeed",
         "startedMs",
       ].every((key) => Number.isSafeInteger(state[key]) && state[key] >= 0) ||
-      state.losses > state.orders ||
+      !totalsMatch(state, adapters) ||
+      JSON.stringify(state.adapterIds) !==
+        JSON.stringify(adapters.map((a) => a.id)) ||
       state.nextSeed !== START_SEED + state.batches ||
       state.orders !== state.batches * BATCH_SIZE ||
       !Number.isSafeInteger(state.lastHour) ||
@@ -63,7 +82,36 @@ function idLosses(result, orders) {
   return Math.max(0, orders - distinct);
 }
 
-export async function sweep({ dir, minutes, policy, log, hourlyReview } = {}) {
+async function checkBatch(adapters, csv, policy) {
+  const results = [];
+  for (const adapter of adapters) {
+    const before = await auditAdapter(adapter, csv, "baseline");
+    const after = await auditAdapter(adapter, csv, "repair", policy);
+    const remaining =
+      after.findings.length ||
+      Number(
+        after.orders !== BATCH_SIZE ||
+          !after.amountsNumeric ||
+          after.distinctIds !== BATCH_SIZE,
+      );
+    results.push({
+      id: adapter.id,
+      baselineFindings: before.findings.length,
+      losses: idLosses(before, BATCH_SIZE),
+      remaining,
+    });
+  }
+  return results;
+}
+
+export async function sweep({
+  adapters = [excelAdapter],
+  dir,
+  minutes,
+  policy,
+  log,
+  hourlyReview,
+} = {}) {
   if (typeof dir !== "string" || dir.length === 0)
     throw new Error("sweep: dir is required");
   const durationMs = Number(minutes) * 60_000;
@@ -73,7 +121,7 @@ export async function sweep({ dir, minutes, policy, log, hourlyReview } = {}) {
 
   mkdirSync(dir, { recursive: true });
   const checkpointPath = join(dir, CHECKPOINT_FILE);
-  const saved = readCheckpoint(checkpointPath);
+  const saved = readCheckpoint(checkpointPath, adapters);
   const totals = saved
     ? {
         batches: saved.batches,
@@ -82,6 +130,14 @@ export async function sweep({ dir, minutes, policy, log, hourlyReview } = {}) {
         remaining: saved.remaining,
       }
     : { batches: 0, orders: 0, losses: 0, remaining: 0 };
+  const perAdapter =
+    saved?.perAdapter ??
+    Object.fromEntries(
+      adapters.map((a) => [
+        a.id,
+        { baselineFindings: 0, losses: 0, remaining: 0 },
+      ]),
+    );
   let seed = saved ? saved.nextSeed : START_SEED;
 
   const startedMs = saved?.startedMs ?? Date.now();
@@ -94,16 +150,15 @@ export async function sweep({ dir, minutes, policy, log, hourlyReview } = {}) {
   while (!totals.remaining && elapsed() < durationMs) {
     const batchStartedMs = Date.now();
     const csv = corpus(seed, BATCH_SIZE);
-    const before = await inspect(csv, await baseline(csv));
-    const after = await inspect(csv, await convert(csv, policy));
-    const losses = idLosses(before, BATCH_SIZE);
-    const remaining =
-      after.findings.length +
-      Number(
-        after.orders !== BATCH_SIZE ||
-          !after.amountsNumeric ||
-          after.distinctIds !== BATCH_SIZE,
-      );
+    const checks = await checkBatch(adapters, csv, policy);
+    let losses = 0,
+      remaining = 0;
+    for (const item of checks) {
+      losses += item.losses;
+      remaining += item.remaining;
+      for (const key of ["baselineFindings", "losses", "remaining"])
+        perAdapter[item.id][key] += item[key];
+    }
     const regressed = remaining > 0;
     const elapsedMs = Math.max(0, Date.now() - batchStartedMs);
 
@@ -141,6 +196,8 @@ export async function sweep({ dir, minutes, policy, log, hourlyReview } = {}) {
     }
     atomicWriteJson(checkpointPath, {
       lastHour,
+      adapterIds: adapters.map((a) => a.id),
+      perAdapter,
       nextSeed: seed,
       ...totals,
       startedMs,
@@ -150,6 +207,7 @@ export async function sweep({ dir, minutes, policy, log, hourlyReview } = {}) {
     if (typeof log === "function") {
       log({
         type: "batch",
+        checks,
         seed: completedSeed,
         orders: BATCH_SIZE,
         elapsedMs,
@@ -164,6 +222,7 @@ export async function sweep({ dir, minutes, policy, log, hourlyReview } = {}) {
   const endedMs = Date.now();
   return {
     ...totals,
+    perAdapter,
     startedAt: new Date(startedMs).toISOString(),
     endedAt: new Date(endedMs).toISOString(),
     elapsedMs: elapsed(),

@@ -1,7 +1,7 @@
 {
   "name": "roundtrip-night-shift",
   "version": "0.1.0",
-  "description": "Find order IDs that collapse in Excel exports and verify the repair against the original CSV.",
+  "description": "Catch silent data corruption in ExcelJS, JavaScript JSON and Pandas, then verify repairs against the source.",
   "type": "module",
   "private": true,
   "license": "MIT",
@@ -10,7 +10,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "demo": "node src/cli.mjs demo --out runs/demo",
+    "demo": "node src/cli.mjs demo",
+    "compare": "node src/cli.mjs demo --adapter all",
     "shift": "node src/cli.mjs shift --out runs/night --minutes 370 --live"
   },
   "dependencies": {

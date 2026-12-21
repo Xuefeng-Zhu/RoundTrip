@@ -8,11 +8,14 @@ const POLICY_KEYS = ["order_id", "zip", "amount", "note"];
 const TYPES = new Set(["text", "decimal"]);
 const MAX_OUTPUT = 256 * 1024;
 const SCOUT =
-  "You are Scout. Diagnose possible ExcelJS default CSV type coercion from the supplied schema and counts. Numeric conversion can round long integer identifiers and discard leading zeros. Do not invent data or make release decisions. Advise Tirion about column types in one short sentence.";
+  "You are Scout. Diagnose only the supplied pipelines from aggregate counts. ExcelJS infers numeric codes, JavaScript JSON.parse rounds large numeric identifiers and Pandas read_csv can infer numeric ZIPs and null notes. Do not invent data or make release decisions. Advise Tirion about column types in one short sentence.";
 const REVIEWER =
   "Return only one action word. INVESTIGATE if repaired findings or remaining discrepancies exist or if observed negative control failures differ from expected. Only if phase=hourly, respond CONTINUE when healthy. If phase=final, CONTINUE is forbidden. Choose CHECK_SONAR if sonar is not OK or INSPECT_POLICY if sonar is OK. No prose or markdown.";
 
-const clip = (text) => text.trim().slice(0, 449);
+const clip = (text) => {
+  const value = text.trim();
+  return value.length > 1600 ? value.slice(0, 1599) + "…" : value;
+};
 
 export function createCrew(env = process.env) {
   const apiKey = env?.FIREWORKS_API_KEY;
@@ -66,7 +69,12 @@ export function createCrew(env = process.env) {
     return clip(text);
   };
   return {
-    diagnose: (summary) => ask("scout", summary),
+    diagnose: (summary) =>
+      ask("scout", {
+        ...summary,
+        responseFormat:
+          "One sentence only under 300 characters, no headings, Markdown or tables.",
+      }),
     review: (summary) => ask("reviewer", summary),
   };
 }
