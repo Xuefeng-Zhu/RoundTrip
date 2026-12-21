@@ -1,0 +1,115 @@
+[
+  {
+    "session_id": "sess_968e05ac26190bdb",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:12:01.096000+00:00",
+    "successful_patch_operations": {
+      "create_file src/workflow.mjs": 1,
+      "create_file test/workflow.test.mjs": 1,
+      "search_replace src/workflow.mjs": 6
+    }
+  },
+  {
+    "session_id": "sess_df7b2d17bbf63774",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:13:27.378000+00:00",
+    "successful_patch_operations": {
+      "create_file src/agents.mjs": 1,
+      "search_replace src/agents.mjs": 4
+    }
+  },
+  {
+    "session_id": "sess_8d8f5997d2856728",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:18:01.250000+00:00",
+    "successful_patch_operations": {
+      "create_file src/corpus.mjs": 1,
+      "create_file test/converter.test.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_d6c57b88b5c1fe22",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:18:01.253000+00:00",
+    "successful_patch_operations": {
+      "create_file src/witness.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_3e567b3260195c0a",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:18:01.388000+00:00",
+    "successful_patch_operations": {
+      "create_file src/converter.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_9b81d2c33ee416d9",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:18:47.608000+00:00",
+    "successful_patch_operations": {
+      "create_file src/sweep.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_b5e4a00b18178aae",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:18:47.748000+00:00",
+    "successful_patch_operations": {
+      "create_file src/cli.mjs": 1,
+      "search_replace src/cli.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_acbb85ad0b8fd8ed",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:18:47.827000+00:00",
+    "successful_patch_operations": {
+      "create_file src/pipeline.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_d956a5c9e16172eb",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:19:45.323000+00:00",
+    "successful_patch_operations": {
+      "create_file src/report.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_da17b71f0e54d115",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:19:45.323000+00:00",
+    "successful_patch_operations": {
+      "search_replace src/witness.mjs": 4
+    }
+  },
+  {
+    "session_id": "sess_7f101bbcb3dc0128",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:25:07.881000+00:00",
+    "successful_patch_operations": {
+      "create_file src/gate.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_3e34fbca8b2da168",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-21T22:25:36.730000+00:00",
+    "successful_patch_operations": {
+      "search_replace src/corpus.mjs": 2
+    }
+  }
+]

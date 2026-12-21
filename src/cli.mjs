@@ -1,0 +1,446 @@
+#!/usr/bin/env node
+// Concise Node 24 ESM CLI for the RoundTrip night-shift experiment.
+//
+//   node src/cli.mjs demo  [--out PATH] [--input PATH] [--pause-before STEP]
+//   node src/cli.mjs shift --out PATH [--live] [--input PATH]
+//                          [--minutes 370] [--pause-before STEP]
+//
+// A run directory holds persistent run.json (runId + start time + config),
+// original.csv, timestamped events.jsonl, the workflow's own durable state,
+// and finally report.html + report.json (written last; its presence means the
+// run is complete, in which case a restart changes no files).
+
+import { execFileSync } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { openSync, readSync, fstatSync, closeSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { createCrew } from "./agents.mjs";
+import { corpus } from "./corpus.mjs";
+import { runCrew } from "./workflow.mjs";
+import { buildSteps } from "./pipeline.mjs";
+import { sweep } from "./sweep.mjs";
+import { render } from "./report.mjs";
+
+const USAGE = [
+  "usage: node src/cli.mjs demo  [--out PATH] [--input PATH] [--pause-before STEP]",
+  "       node src/cli.mjs shift --out PATH [--live] [--input PATH]",
+  "                              [--minutes 370] [--pause-before STEP]",
+].join("\n");
+
+class UsageError extends Error {}
+
+// ---------------------------------------------------------------- arguments
+
+function parseArgs(argv) {
+  const [command, ...rest] = argv;
+  if (command !== "demo" && command !== "shift") {
+    throw new UsageError(
+      `expected command "demo" or "shift", got ${JSON.stringify(command ?? null)}`,
+    );
+  }
+  const args = {
+    command,
+    out: command === "demo" ? "runs/demo" : undefined,
+    live: false,
+    input: undefined,
+    minutes: 370,
+    pauseBefore: undefined,
+  };
+  for (let i = 0; i < rest.length; i++) {
+    const flag = rest[i];
+    const value = () => {
+      if (i + 1 >= rest.length || rest[i + 1].startsWith("--"))
+        throw new UsageError(`${flag} requires a value`);
+      return rest[++i];
+    };
+    if (flag === "--out") args.out = value();
+    else if (flag === "--live") args.live = true;
+    else if (flag === "--input") args.input = value();
+    else if (flag === "--minutes") {
+      args.minutes = Number(value());
+      if (!Number.isFinite(args.minutes) || args.minutes <= 0) {
+        throw new UsageError("--minutes must be a positive number");
+      }
+    } else if (flag === "--pause-before") args.pauseBefore = value();
+    else throw new UsageError(`unknown option ${JSON.stringify(flag)}`);
+  }
+  if (!args.out) throw new UsageError("shift requires --out PATH");
+  args.project = process.env.ROUNDTRIP_SONAR_PROJECT || null;
+  args.revision = null;
+  if (args.project) {
+    const git = (...argv) =>
+      execFileSync("git", argv, {
+        cwd: resolve(import.meta.dirname, ".."),
+        encoding: "utf8",
+      }).trim();
+    if (
+      git(
+        "status",
+        "--porcelain",
+        "--",
+        "src",
+        "package.json",
+        "package-lock.json",
+      )
+    )
+      throw new UsageError("Commit source changes before checking SonarQube.");
+    args.revision = git("rev-parse", "HEAD");
+  }
+  return args;
+}
+
+// ------------------------------------------------------- atomic file writing
+
+// save(filename, bufferOrString): atomic write into the run directory.
+// Tmp file in the same directory, then rename; crash-safe on POSIX.
+function makeSave(dir) {
+  return (filename, data) => {
+    const file = join(dir, filename);
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    writeFileSync(tmp, data); // Buffer or string
+    renameSync(tmp, file);
+    return file;
+  };
+}
+
+function atomicWriteJson(file, value) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(value)}\n`, "utf8");
+  renameSync(tmp, file);
+}
+
+function tryReadJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+// -------------------------------------------------------------- pid locking
+
+const lockFile = (dir) => join(dir, "pid.lock");
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM"; // EPERM: alive, owned by another user
+  }
+}
+
+// Exclusive writer lock with recovery: a lock left by a SIGKILLed process
+// (its pid is gone) is stale and gets taken over; a live pid is refused.
+function acquireLock(dir) {
+  const file = lockFile(dir);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      writeFileSync(
+        file,
+        `${JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() })}\n`,
+        { flag: "wx" },
+      );
+      return;
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+    }
+    const owner = tryReadJson(file);
+    const pid = Number(owner?.pid);
+    if (
+      Number.isInteger(pid) &&
+      pid > 0 &&
+      pid !== process.pid &&
+      pidAlive(pid)
+    ) {
+      throw new Error(
+        `run directory "${dir}" is locked by live process ${pid}; refusing concurrent writers`,
+      );
+    }
+    try {
+      unlinkSync(file); // stale or corrupt lock: recover
+    } catch {
+      /* raced with another recovery; loop and retry */
+    }
+  }
+  throw new Error(`could not acquire the writer lock in "${dir}"`);
+}
+
+function releaseLock(dir) {
+  const owner = tryReadJson(lockFile(dir));
+  if (owner?.pid !== process.pid) return; // never someone else's lock
+  try {
+    unlinkSync(lockFile(dir));
+  } catch {
+    /* already gone */
+  }
+}
+
+// ------------------------------------------------------------------- events
+
+// log(eventObject): append one timestamped line to events.jsonl.
+function makeLog(dir) {
+  const file = join(dir, "events.jsonl");
+  return (event) => {
+    appendFileSync(
+      file,
+      `${JSON.stringify({ ts: new Date().toISOString(), ...event })}\n`,
+      "utf8",
+    );
+  };
+}
+
+function readEvents(dir) {
+  const file = join(dir, "events.jsonl");
+  if (!existsSync(file)) return [];
+  const fd = openSync(file, "r");
+  let text;
+  try {
+    const size = fstatSync(fd).size;
+    const buf = Buffer.alloc(Math.min(131072, size));
+    readSync(fd, buf, 0, buf.length, size - buf.length);
+    text = buf.toString("utf8");
+  } finally {
+    closeSync(fd);
+  }
+  return text
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return undefined;
+      }
+    })
+    .filter((event) => event !== undefined);
+}
+
+// --------------------------------------------------------- persistent state
+
+const stateFile = (dir) => join(dir, "run.json");
+
+// Everything a resume must repeat exactly. --pause-before is deliberately
+// excluded: the whole point is to restart without it after a SIGKILL.
+const configOf = (args) => ({
+  command: args.command,
+  project: args.project,
+  revision: args.revision,
+  input: args.input ?? null,
+  live: args.live,
+  minutes: args.command === "shift" ? args.minutes : null,
+});
+
+function loadOrCreateState(dir, args, csv) {
+  const file = stateFile(dir);
+  const config = configOf(args);
+  if (existsSync(file)) {
+    const state = tryReadJson(file);
+    if (
+      !state ||
+      typeof state.runId !== "string" ||
+      typeof state.startedAt !== "string"
+    ) {
+      throw new Error(`unreadable run state in "${file}"; failing closed`);
+    }
+    if (JSON.stringify(state.config) !== JSON.stringify(config)) {
+      throw new Error(
+        `run ${state.runId} in "${dir}" was started with different arguments; refusing resume with changed config`,
+      );
+    }
+    const originalFile = join(dir, "original.csv");
+    if (
+      state.inputDigest !== digest(csv) ||
+      (existsSync(originalFile) && readFileSync(originalFile, "utf8") !== csv)
+    ) {
+      throw new Error(
+        `input changed since run ${state.runId} started; refusing resume`,
+      );
+    }
+    return state;
+  }
+  if (
+    [
+      "original.csv",
+      "report.json",
+      "checkpoint.json",
+      "completed.json",
+      "effects",
+      "sweep.json",
+    ].some((name) => existsSync(join(dir, name)))
+  )
+    throw new Error("Missing run state in an existing run directory");
+  const state = {
+    inputDigest: digest(csv),
+    runId: `run-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`,
+    startedAt: new Date().toISOString(),
+    config,
+  };
+  atomicWriteJson(file, state);
+  return state;
+}
+
+// -------------------------------------------------------------------- steps
+
+// Wrap each step with step-start/step-end events, and pause forever just
+// before the named step (only reached when the step actually executes, i.e.
+// its effect is not memoized) after emitting PAUSED on stdout.
+function wrapSteps(steps, { log, pauseBefore }) {
+  const names = steps.map((step) => step.name);
+  if (pauseBefore !== undefined && !names.includes(pauseBefore)) {
+    throw new UsageError(
+      `--pause-before ${JSON.stringify(pauseBefore)} matches no step (steps: ${names.join(", ")})`,
+    );
+  }
+  return steps.map(({ name, run }) => ({
+    name,
+    run: async (previous) => {
+      if (name === pauseBefore) {
+        log({ type: "paused", step: name });
+        console.log("PAUSED");
+        await new Promise(() => setInterval(() => {}, 60_000)); // forever: awaits SIGKILL
+      }
+      log({ type: "step-start", step: name });
+      try {
+        const value = await run(previous);
+        log({ type: "step-end", step: name });
+        return value;
+      } catch (error) {
+        log({ type: "step-error", step: name, message: error.name });
+        throw error;
+      }
+    },
+  }));
+}
+
+// --------------------------------------------------------------------- main
+
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+const files = [
+  "original.csv",
+  "baseline.xlsx",
+  "all-text.xlsx",
+  "repaired.xlsx",
+  "proposed-policy.json",
+  "report.html",
+];
+function manifest(dir) {
+  return Object.fromEntries(
+    files.map((name) => [name, digest(readFileSync(join(dir, name)))]),
+  );
+}
+function complete(dir, args, csv) {
+  const report = tryReadJson(join(dir, "report.json"));
+  const prior = loadOrCreateState(dir, args, csv);
+  const completed = tryReadJson(join(dir, "completed.json"));
+  if (
+    !report ||
+    prior.runId !== report.runId ||
+    report.status !== "complete" ||
+    prior.runId !== completed?.runId ||
+    Object.keys(completed.value).some(
+      (k) => JSON.stringify(completed.value[k]) !== JSON.stringify(report[k]),
+    ) ||
+    JSON.stringify(tryReadJson(join(dir, "manifest.json"))) !==
+      JSON.stringify(manifest(dir))
+  )
+    throw new Error("Corrupt completed run");
+  console.log(`run ${report.runId} is already complete (${report.mode})`);
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const dir = args.out;
+  mkdirSync(dir, { recursive: true });
+  const reportFile = join(dir, "report.json");
+
+  const csv = args.input ? readFileSync(args.input, "utf8") : corpus(0, 12);
+  if (existsSync(reportFile)) return complete(dir, args, csv);
+  acquireLock(dir);
+  try {
+    if (existsSync(reportFile)) return complete(dir, args, csv);
+    const state = loadOrCreateState(dir, args, csv);
+
+    const save = makeSave(dir);
+    if (!existsSync(join(dir, "original.csv"))) save("original.csv", csv);
+
+    const writeEvent = makeLog(dir);
+    const log = (event) => writeEvent({ ...event, runId: state.runId });
+    const base = buildSteps({
+      csv,
+      live: args.live,
+      save,
+      project: args.project,
+      revision: args.revision,
+    });
+    const hourlyReview = args.live
+      ? (summary) => createCrew().review(summary)
+      : null;
+    const steps =
+      args.command === "shift"
+        ? [
+            ...base.slice(0, -1),
+            {
+              name: "sweep",
+              run: async (previous) => ({
+                ...previous,
+                shift: await sweep({
+                  dir,
+                  minutes: args.minutes,
+                  policy: previous.policy,
+                  log,
+                  hourlyReview,
+                }),
+              }),
+            },
+            base.at(-1),
+          ]
+        : base;
+
+    const result = await runCrew({
+      dir,
+      runId: state.runId,
+      steps: wrapSteps(steps, { log, pauseBefore: args.pauseBefore }),
+      onEvent: log,
+    });
+
+    const report = {
+      ...result,
+      revision: args.revision,
+      source: args.input ? "provided CSV" : "synthetic CSV",
+      runId: state.runId,
+      status: "complete",
+      mode: args.live ? "live" : "offline",
+      startedAt: state.startedAt,
+      endedAt: new Date().toISOString(),
+    };
+    save("report.html", render(report, readEvents(dir).slice(-350)));
+    atomicWriteJson(join(dir, "manifest.json"), manifest(dir));
+    save("report.json", `${JSON.stringify(report)}\n`); // last: marks completion
+    console.log(
+      `complete: run ${report.runId} (${report.mode}) written to ${dir}`,
+    );
+  } finally {
+    releaseLock(dir);
+  }
+}
+
+main().catch((error) => {
+  if (error instanceof UsageError) {
+    console.error(`${USAGE}\n${error.message}`);
+    process.exitCode = 2;
+  } else {
+    console.error(`cli: ${error?.stack ?? error}`);
+    process.exitCode = 1;
+  }
+});

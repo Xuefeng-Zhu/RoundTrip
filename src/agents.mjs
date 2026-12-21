@@ -1,0 +1,204 @@
+import { spawn } from "node:child_process";
+import { chmod, mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { createOmega, chatCompletionsModel } from "@future-agi/omega-core";
+
+const POLICY_KEYS = ["order_id", "zip", "amount", "note"];
+const TYPES = new Set(["text", "decimal"]);
+const MAX_OUTPUT = 256 * 1024;
+const SCOUT =
+  "You are Scout. Diagnose possible ExcelJS default CSV type coercion from the supplied schema and counts. Numeric conversion can round long integer identifiers and discard leading zeros. Do not invent data or make release decisions. Advise Tirion about column types in one short sentence.";
+const REVIEWER =
+  "Return only one action word. INVESTIGATE if repaired findings or remaining discrepancies exist or if observed negative control failures differ from expected. Only if phase=hourly, respond CONTINUE when healthy. If phase=final, CONTINUE is forbidden. Choose CHECK_SONAR if sonar is not OK or INSPECT_POLICY if sonar is OK. No prose or markdown.";
+
+const clip = (text) => text.trim().slice(0, 449);
+
+export function createCrew(env = process.env) {
+  const apiKey = env?.FIREWORKS_API_KEY;
+  if (typeof apiKey !== "string" || !apiKey.trim())
+    throw new Error("FIREWORKS_API_KEY is required");
+  const provider = chatCompletionsModel({
+    id: "nexus",
+    model: "auto",
+    baseUrl: "https://api.fireworks.ai/inference/v1",
+    apiKey,
+    retry: false,
+  });
+  const app = createOmega({
+    providers: [provider],
+    agents: [
+      {
+        id: "scout",
+        name: "scout",
+        model: "nexus",
+        instructions: SCOUT,
+        tools: [],
+      },
+      {
+        id: "reviewer",
+        name: "reviewer",
+        model: "nexus",
+        instructions: REVIEWER,
+        tools: [],
+      },
+    ],
+    maxTurns: 2,
+  });
+  const ask = async (agentId, summary) => {
+    const result = await app.run(agentId, JSON.stringify(summary), {
+      signal: AbortSignal.timeout(90000),
+    });
+    const content = result.content;
+    const output = Array.isArray(content)
+      ? content
+          .filter((part) => part.type === "text")
+          .map((part) => part.text)
+          .join("")
+      : content;
+    const text =
+      typeof output === "string"
+        ? output
+        : typeof output?.text === "string"
+          ? output.text
+          : "";
+    if (!text.trim()) throw new Error("Agent returned no output");
+    return clip(text);
+  };
+  return {
+    diagnose: (summary) => ask("scout", summary),
+    review: (summary) => ask("reviewer", summary),
+  };
+}
+
+const stripFence = (text) => {
+  const t = text.trim();
+  const m = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return m ? m[1].trim() : t;
+};
+function parsePolicy(text) {
+  let obj;
+  try {
+    obj = JSON.parse(stripFence(text));
+  } catch {
+    throw new Error("Invalid policy JSON");
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj))
+    throw new Error("Policy must be an object");
+  const keys = Object.keys(obj);
+  if (
+    keys.length !== POLICY_KEYS.length ||
+    !POLICY_KEYS.every((key) => Object.hasOwn(obj, key))
+  )
+    throw new Error("Invalid policy shape");
+  if (POLICY_KEYS.some((key) => !TYPES.has(obj[key])))
+    throw new Error("Invalid policy value");
+  return {
+    order_id: obj.order_id,
+    zip: obj.zip,
+    amount: obj.amount,
+    note: obj.note,
+  };
+}
+const repairPrompt = (summary) =>
+  [
+    "Return ONLY a plain JSON object mapping exactly these keys: order_id, zip, amount, note.",
+    'Each value must be "text" or "decimal". Infer each type from the supplied schema and Scout diagnosis; do not guess from names or use outside data.',
+    "Do not edit files, run commands, or include prose/markdown. The JSON is proposed policy code for the converter.",
+    "Schema and counts:",
+    JSON.stringify(summary),
+  ].join("\n");
+async function repairCwd(cwd) {
+  if (!cwd) {
+    const dir = await mkdtemp(path.join(tmpdir(), "tirion-repair-"));
+    await chmod(dir, 0o700);
+    return { dir, owned: true };
+  }
+  const dir = path.resolve(cwd);
+  const info = await stat(dir);
+  if (!info.isDirectory()) throw new Error("Repair cwd must be a directory");
+  if ((info.mode & 0o077) !== 0) throw new Error("Repair cwd must be private");
+  if ((await readdir(dir)).length !== 0)
+    throw new Error("Repair cwd must be empty");
+  return { dir, owned: false };
+}
+function runTirion(bin, cwd, prompt) {
+  const args = [
+    "--mode",
+    "ask",
+    "--access",
+    "manual",
+    "--prompt-permission-mode",
+    "fail-on-ask",
+    "--format",
+    "result-json",
+    "--no-subagents",
+    "--no-memory-auto-save",
+    "--prompt",
+    "-",
+  ];
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawn(bin, args, {
+        cwd,
+        shell: false,
+        stdio: ["pipe", "pipe", "pipe"],
+        env: process.env,
+      });
+    } catch {
+      reject(new Error("Unable to start Tirion"));
+      return;
+    }
+    let stdout = "";
+    let bytes = 0;
+    let settled = false;
+    let timer;
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      err ? reject(err) : resolve(value);
+    };
+    timer = setTimeout(() => {
+      try {
+        child.kill("SIGKILL");
+      } catch {}
+      finish(new Error("Tirion timed out"));
+    }, 150000);
+    const onData = (out) => (chunk) => {
+      bytes += chunk.length;
+      if (bytes > MAX_OUTPUT) {
+        try {
+          child.kill("SIGKILL");
+        } catch {}
+        finish(new Error("Tirion output limit exceeded"));
+      } else if (out) stdout += chunk.toString("utf8");
+    };
+    child.stdout.on("data", onData(true));
+    child.stderr.on("data", onData(false));
+    child.on("error", () => finish(new Error("Unable to start Tirion")));
+    child.on("close", (code) =>
+      code !== 0 ? finish(new Error("Tirion failed")) : finish(null, stdout),
+    );
+    child.stdin.on("error", () => {});
+    child.stdin.end(prompt);
+  });
+}
+export async function requestRepair(summary, { cwd, bin = "tirion" } = {}) {
+  const { dir, owned } = await repairCwd(cwd);
+  try {
+    const stdout = await runTirion(bin, dir, repairPrompt(summary));
+    let envelope;
+    try {
+      envelope = JSON.parse(stdout);
+    } catch {
+      throw new Error("Invalid Tirion result envelope");
+    }
+    if (typeof envelope?.final_text !== "string")
+      throw new Error("Missing final_text");
+    return parsePolicy(envelope.final_text);
+  } finally {
+    if (owned) await rm(dir, { recursive: true, force: true });
+  }
+}

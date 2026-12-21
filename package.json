@@ -1,0 +1,23 @@
+{
+  "name": "roundtrip-night-shift",
+  "version": "0.1.0",
+  "description": "Find order IDs that collapse in Excel exports and verify the repair against the original CSV.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node src/cli.mjs demo --out runs/demo",
+    "shift": "node src/cli.mjs shift --out runs/night --minutes 370 --live"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.9.0",
+    "@future-agi/omega-sdk": "1.9.0",
+    "@future-agi/omega-memory": "1.9.0",
+    "csv-parse": "7.0.3",
+    "exceljs": "4.4.0"
+  }
+}
