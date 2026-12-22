@@ -10,6 +10,18 @@ RoundTrip checks whether a transformation silently changes your data. One CSV tr
 
 These are measured findings on synthetic data. A single row can have multiple findings. The all-text control preserves identifiers but fails all 12 amount checks in each pipeline. The repaired amounts sum to 4,495.99.
 
+## Overnight evidence
+
+[Morning report and verification steps](evidence/night-79fda4e/README.md) · [Full compressed log](evidence/night-79fda4e/events.jsonl.gz) · [Machine-readable report](evidence/night-79fda4e/report.json)
+
+On December 22 UTC, revision `79fda4e` ran unattended for **6 hours 10 minutes**. ExcelJS, JavaScript JSON and Pandas each processed the same 17,965,056 synthetic orders. The repaired exports had zero measured discrepancies. **All six hourly model reviews were unconfirmed.** Independent batch totals matched each hourly snapshot. The final reviewer requested a human policy check. The separate crash test below used a short run.
+
+Verify the archived log locally with Node.js 24. This requires no credentials or network access.
+
+```sh
+node examples/verify-night.mjs evidence/night-79fda4e
+```
+
 ## Compare the pipelines
 
 Use Node.js 24 and Python 3.11+ on macOS or Linux. Python is required for the Pandas adapter and the full test suite. The individual ExcelJS and JSON demos only need Node.
@@ -55,8 +67,8 @@ Run `node examples/catalog.mjs` for a product table with SKU strings, booleans, 
 1. **Scan** runs the selected pipelines. A separate verifier parses the source CSV and compares each decoded output.
 2. **Scout** uses an Omega agent to diagnose the aggregate symptoms. **Tirion** receives the diagnosis and schema requirements in an empty temporary workspace. It proposes a four-field JSON policy. An allowlist rejects extra fields and unsafe mappings.
 3. **Verify** applies the proposed policy to the original source, writes a separate all-text control, decodes each result and checks ID uniqueness, exact text, row counts, cell types and money against source cents.
-4. **Sweep** generates 512 fresh synthetic orders per seed and tests baseline and repaired exports. Cases include 16–20 digit identifiers, refunds, upper-bound amounts, padded ZIPs, multiline text, whitespace and Unicode. Each batch advances one durable cursor after every selected pipeline finishes. Orders are counted once per batch. ID losses are summed across pipelines and broken out in the report. A repaired discrepancy halts the sweep. Hourly model checks receive aggregates only.
-5. **Reviewer** chooses a follow-up action after the sweep. The program checks it against the measured facts. A mismatch, unavailable reviewer, failed data check or failed configured gate blocks the result. A clean run still needs human approval. RoundTrip never merges code or overwrites the source.
+4. **Sweep** generates 512 fresh synthetic orders per seed and tests baseline and repaired exports. Cases include 16–20 digit identifiers, refunds, upper-bound amounts, padded ZIPs, multiline text, whitespace and Unicode. Each batch advances one durable cursor after every selected pipeline finishes. Orders are counted once per batch. ID losses are summed across pipelines and broken out in the report. A repaired discrepancy halts the sweep. The hourly reviewer sees aggregate counts only. It can request investigation or recommend continuing. A missing, malformed or contradictory response is recorded as UNCONFIRMED with a reason. Raw model responses and errors stay out of the hourly log. These checks are advisory. The measured repair checks stop the sweep on a discrepancy.
+5. **Reviewer** chooses a follow-up action after the sweep. The program checks it against the measured facts. A mismatch at final review, unavailable final reviewer, failed data check or failed configured gate blocks the result. A clean run still needs human approval. RoundTrip never merges code or overwrites the source.
 
 [Workflow](src/workflow.mjs) uses the Future AGI Omega AgentWorkflowRunner. [Live agents](src/agents.mjs) use Fireworks Nexus Auto as the model provider. Install and configure Tirion for the Fireworks profile and provide `FIREWORKS_API_KEY` via the process environment. With an authenticated Nexus CLI, run the following in a private shell with tracing off.
 

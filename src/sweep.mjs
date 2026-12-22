@@ -104,6 +104,60 @@ async function checkBatch(adapters, csv, policy) {
   return results;
 }
 
+const HOURLY_ACTIONS = new Set(["CONTINUE", "INVESTIGATE"]);
+export const HOURLY_REASONS = Object.freeze({
+  UNAVAILABLE: "unavailable",
+  INVALID_ACTION: "invalid-action",
+  INCONSISTENCY: "inconsistency",
+  INVALID_INPUT: "invalid-input",
+});
+
+function validHourlyTotals(totals) {
+  return (
+    totals &&
+    ["batches", "orders", "losses", "remaining"].every(
+      (key) => Number.isSafeInteger(totals[key]) && totals[key] >= 0,
+    )
+  );
+}
+
+function hourlyInput(hour, totals) {
+  return {
+    phase: "hourly",
+    hour,
+    batches: totals.batches,
+    orders: totals.orders,
+    losses: totals.losses,
+    remaining: totals.remaining,
+    lossesMeaning:
+      "Baseline ID losses summed across adapters; expected even when losses exceed orders",
+    remainingMeaning:
+      "Repaired discrepancies; only positive remaining means INVESTIGATE, otherwise CONTINUE",
+  };
+}
+
+export async function runHourlyReview({ hour, totals, hourlyReview } = {}) {
+  if (!Number.isSafeInteger(hour) || hour < 0 || !validHourlyTotals(totals))
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_INPUT };
+  if (typeof hourlyReview !== "function")
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.UNAVAILABLE };
+  let output;
+  try {
+    output = await hourlyReview(hourlyInput(hour, totals));
+  } catch {
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.UNAVAILABLE };
+  }
+  if (typeof output !== "string")
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_ACTION };
+  const action = output.trim();
+  if (!HOURLY_ACTIONS.has(action))
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_ACTION };
+  const expected = totals.remaining > 0 ? "INVESTIGATE" : "CONTINUE";
+  if (action !== expected)
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INCONSISTENCY };
+  return { review: action };
+}
+
 export async function sweep({
   adapters = [excelAdapter],
   dir,
@@ -171,26 +225,17 @@ export async function sweep({
 
     const hour = Math.floor(elapsed() / 3600000);
     if (hourlyReview && hour > lastHour) {
-      let review;
-      try {
-        review = await hourlyReview({
-          phase: "hourly",
-          hour,
-          ...totals,
-          lossesMeaning: "Baseline ID collisions",
-          remainingMeaning: "Repaired discrepancies",
-          sonar: "Pending",
-        });
-      } catch {
-        review = "Reviewer unavailable";
-      }
+      const { review, reason } = await runHourlyReview({
+        hour,
+        totals,
+        hourlyReview,
+      });
       log({
         type: "hourly-review",
         hour,
         ...totals,
-        review: ["CONTINUE", "INVESTIGATE"].includes(review)
-          ? review
-          : "UNCONFIRMED",
+        review,
+        ...(review === "UNCONFIRMED" ? { reason } : {}),
       });
       lastHour = hour;
     }

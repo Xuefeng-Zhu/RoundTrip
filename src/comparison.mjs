@@ -50,8 +50,18 @@ const num = (v) =>
 
 function tone(v) {
   const s = String(v ?? "").toLowerCase();
-  if (["ok", "pass", "clean"].includes(s)) return "good";
-  if (["blocked", "error", "unverified", "fail", "failed"].includes(s))
+  if (["ok", "pass", "clean", "continue"].includes(s)) return "good";
+  if (
+    [
+      "blocked",
+      "error",
+      "unverified",
+      "fail",
+      "failed",
+      "unconfirmed",
+      "investigate",
+    ].includes(s)
+  )
     return "bad";
   return "neutral";
 }
@@ -159,6 +169,15 @@ table.kv td{padding:6px 10px;}
 table.kv td:first-child{width:30%;color:var(--forest);font-weight:700;}
 .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:20px;padding-top:12px;font-size:.76rem;color:var(--muted);}
 .foot code{color:var(--forest);}
+summary,.card,.foot{overflow-wrap:anywhere;min-width:0;}
+.morning .tablewrap.short{max-height:390px;}
+.morning{border-left:4px solid var(--forest);}
+.morning .lead{max-width:680px;margin:0 0 10px;}
+.morning .action{margin:0 0 10px;font-size:.92rem;}
+.morning details{margin:10px 0 0;}
+.morning details>summary{cursor:pointer;font-weight:600;color:var(--forest);font-size:.9rem;}
+.hourly-note{font-size:.79rem;color:var(--muted);margin:8px 0 0;}
+tr.totals td{background:var(--paper);font-weight:700;}
 @media (max-width:700px){.page{padding:18px 14px 28px}.pipes{grid-template-columns:1fr;gap:7px}.pipe{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px;row-gap:5px;padding:10px 12px}.pipe .stat{gap:10px;font-size:.8rem;padding:0;margin:0;border:0}.pipe-label{font-size:.97rem}.pipe .pipe-id{font-size:.62rem;letter-spacing:.03em;margin:0}.tabbar .tab{padding:8px 6px;font-size:.76rem}.ex .val{font-size:.88rem}.ex-cols,.ex-cols.two,.grid2{grid-template-columns:1fr}.statusrow{gap:5px}}
 @media print{.btn{display:none}.tablewrap{max-height:none;overflow:visible}}
 `;
@@ -507,6 +526,111 @@ function shiftMarkup(shift) {
     .join("")}</tbody></table></div>`;
 }
 
+// ------------------------------------------------------------ morning report
+
+function durationText(ms) {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return null;
+  if (ms < 60000) return (ms / 1000).toFixed(1) + "s";
+  const minutes = Math.floor(ms / 60000);
+  const h = Math.floor(minutes / 60);
+  return h > 0 ? `${h}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+function reviewCounts(reviews) {
+  const counts = { CONTINUE: 0, INVESTIGATE: 0, UNCONFIRMED: 0 };
+  for (const review of reviews)
+    if (Object.hasOwn(counts, review?.review)) counts[review.review] += 1;
+  return counts;
+}
+
+function morningLead(shift, sampleOrders) {
+  const duration = durationText(shift.elapsedMs);
+  const sampled =
+    sampleOrders > 0
+      ? ` The examples below use a separate ${sampleOrders}-order sample.`
+      : "";
+  const orders =
+    shift.orders?.toLocaleString("en-US") ?? "an unknown number of";
+  const timing = duration ? ` in ${duration}` : "";
+  const result =
+    shift.remaining === 0
+      ? "No discrepancies remained after repair."
+      : `Remaining discrepancies after repair · ${num(shift.remaining)}`;
+  return `The sweep checked ${orders} synthetic orders${timing}. Each order counts once across pipelines. ${result}${sampled}`;
+}
+
+function nextActionText(verdict) {
+  if (verdict === "blocked")
+    return "Approval blocked. Check the reviewer notes and the Sonar result before using these exports.";
+  if (verdict === "needs_review")
+    return "Review the proposed column types and compare the outputs with the original file before approval.";
+  return "Review the outputs manually. No verdict was recorded.";
+}
+
+function checksPills(counts, total) {
+  const pill = (label, n, good) =>
+    `<span class="pill ${n > 0 ? (good ? "good" : "bad") : ""}">${esc(label)} · ${esc(num(n))}</span>`;
+  return [
+    `<span class="pill">Hourly checks · ${esc(num(total))}</span>`,
+    pill("UNCONFIRMED", counts.UNCONFIRMED, false),
+    pill("INVESTIGATE", counts.INVESTIGATE, false),
+    pill("CONTINUE", counts.CONTINUE, true),
+  ].join("");
+}
+
+// Compact per-hour table: cumulative totals at each check, the recorded
+// action, its reason when one exists, and the end-of-shift sweep totals.
+function hourlyTableMarkup(reviews, shift) {
+  const rows = reviews.length
+    ? reviews
+        .map(
+          (s) =>
+            `<tr><td class="num">${esc(num(s?.hour))}</td><td class="num">${esc(s?.orders?.toLocaleString("en-US") ?? "—")}</td><td class="num">${esc(s?.losses?.toLocaleString("en-US") ?? "—")}</td><td class="num">${esc(num(s?.remaining))}</td><td><span class="pill ${tone(s?.review)}">${esc(plain(s?.review))}</span></td><td class="mono">${esc(plain(s?.reason))}</td></tr>`,
+        )
+        .join("")
+    : `<tr class="empty-row"><td class="empty" colspan="6">No hourly checks recorded.</td></tr>`;
+  const totals = `<tr class="totals"><td>Totals</td><td class="num">${esc(num(shift?.orders))}</td><td class="num">${esc(num(shift?.losses))}</td><td class="num">${esc(num(shift?.remaining))}</td><td colspan="2" class="mono">${reviews.length} check${reviews.length === 1 ? "" : "s"}</td></tr>`;
+  return `<p class="hourly-note">Counts are cumulative. Baseline ID losses add up across pipelines. Remaining counts only repaired discrepancies.</p><div class="tablewrap short"><table><thead><tr><th scope="col">Hour</th><th scope="col">Orders</th><th scope="col">Baseline ID losses</th><th scope="col">Remaining</th><th scope="col">Action</th><th scope="col">Reason</th></tr></thead><tbody>${rows}${totals}</tbody></table></div>`;
+}
+
+function runDetailsMarkup(r) {
+  const gate = r.gate && typeof r.gate === "object" ? r.gate : {};
+  const rows = [
+    ["Revision", r.revision == null ? "not recorded" : plain(r.revision)],
+    [
+      "Gate analysis ID",
+      gate.analysisId == null ? "not recorded" : plain(gate.analysisId),
+    ],
+  ];
+  if (gate.status != null) rows.push(["Sonar gate status", plain(gate.status)]);
+  return `<div class="tablewrap short"><table class="kv"><tbody>${rows
+    .map(
+      ([k, v]) =>
+        `<tr><td class="mono">${esc(k)}</td><td class="mono">${esc(v)}</td></tr>`,
+    )
+    .join("")}</tbody></table></div>`;
+}
+
+// Honest morning report for long (shift) runs only; demo reports have no
+// shift object and never render this section.
+function morningMarkup(r) {
+  const shift = r.shift && typeof r.shift === "object" ? r.shift : null;
+  if (!shift) return "";
+  const reviews = arr(r.hourlyReviews);
+  const counts = reviewCounts(reviews);
+  const sampleOrders = arr(r.pipelines)[0]?.before?.orders;
+  const noChecks = reviews.length === 0;
+  return `<section class="card morning" aria-label="Morning report">
+    <h2>Morning report</h2>
+    <p class="lead">${esc(morningLead(shift, sampleOrders))}</p>
+    <p class="action"><strong>Next action ·</strong> ${esc(nextActionText(plain(r.verdict)))}</p>
+    <div class="statusrow" aria-label="Hourly check counts">${checksPills(counts, reviews.length)}</div>
+    ${noChecks ? `<p class="hourly-note">No hourly checks were recorded for this shift.</p>` : ""}
+    <details><summary>Per-hour checks (${esc(num(reviews.length))})</summary>${hourlyTableMarkup(reviews, shift)}</details>
+    <details><summary>Run details</summary>${runDetailsMarkup(r)}</details>
+  </section>`;
+}
+
 function notesMarkup(notes) {
   const list = arr(notes).map((n) => plain(n));
   if (!list.length) return `<p class="empty">No reviewer notes.</p>`;
@@ -578,6 +702,7 @@ export function renderComparison(report, events) {
     <p class="runline">${esc(num(selected?.before?.orders))} orders · ${esc(source)} · ${pipelines.reduce((n, p) => n + p.before.findings.length, 0)} baseline findings · ${pipelines.reduce((n, p) => n + p.after.findings.length, 0)} remaining</p>
   </header>
   <main>
+    ${r.shift ? morningMarkup(r) : ""}
     <section class="pipes" aria-label="Pipelines">${buttons}</section>
     <section class="card example" id="example" aria-live="polite">${selected ? exampleMarkup(selected) : `<p class="empty">No pipeline data recorded.</p>`}</section>
     <section class="card findings-card" aria-label="Findings">

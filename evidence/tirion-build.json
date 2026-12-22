@@ -188,5 +188,37 @@
     "successful_patch_operations": {
       "create_file src/adapters/table.mjs": 1
     }
+  },
+  {
+    "session_id": "sess_05f2be2b15924fcd",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T07:57:00.175000+00:00",
+    "successful_patch_operations": {
+      "search_replace src/agents.mjs": 5,
+      "search_replace src/sweep.mjs": 2,
+      "write_file test/hourly.test.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_aa48975c0ebdcb2e",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T07:57:35.162000+00:00",
+    "successful_patch_operations": {
+      "search_replace src/cli.mjs": 4,
+      "search_replace src/comparison.mjs": 4,
+      "write_file test/morning.test.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_4633187740f8bda0",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T07:58:59.684000+00:00",
+    "successful_patch_operations": {
+      "search_replace examples/verify-night.mjs": 3,
+      "write_file examples/verify-night.mjs": 1
+    }
   }
 ]

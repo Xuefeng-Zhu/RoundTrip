@@ -10,25 +10,45 @@ const MAX_OUTPUT = 256 * 1024;
 const SCOUT =
   "You are Scout. Diagnose only the supplied pipelines from aggregate counts. ExcelJS infers numeric codes, JavaScript JSON.parse rounds large numeric identifiers and Pandas read_csv can infer numeric ZIPs and null notes. Do not invent data or make release decisions. Advise Tirion about column types in one short sentence.";
 const REVIEWER =
-  "Return only one action word. INVESTIGATE if repaired findings or remaining discrepancies exist or if observed negative control failures differ from expected. Only if phase=hourly, respond CONTINUE when healthy. If phase=final, CONTINUE is forbidden. Choose CHECK_SONAR if sonar is not OK or INSPECT_POLICY if sonar is OK. No prose or markdown.";
+  "Return only one action word. INVESTIGATE if repaired findings or remaining discrepancies exist or if observed negative control failures differ from expected. Otherwise choose CHECK_SONAR if sonar is not OK or INSPECT_POLICY if sonar is OK. No prose or markdown.";
+const HOURLY_REVIEWER =
+  "Return only one action word. Respond INVESTIGATE if remaining is positive. Respond CONTINUE if remaining is 0. Baseline ID losses are expected even when they exceed orders. Respond with exactly CONTINUE or INVESTIGATE. No prose or markdown.";
+const HOURLY_FIELDS = [
+  "phase",
+  "hour",
+  "batches",
+  "orders",
+  "losses",
+  "remaining",
+  "lossesMeaning",
+  "remainingMeaning",
+];
+const hourlySummary = (summary) => {
+  const out = {};
+  for (const key of HOURLY_FIELDS)
+    if (summary && Object.hasOwn(summary, key)) out[key] = summary[key];
+  return out;
+};
 
 const clip = (text) => {
   const value = text.trim();
   return value.length > 1600 ? value.slice(0, 1599) + "…" : value;
 };
 
-export function createCrew(env = process.env) {
+export function createCrew(env = process.env, overrides = {}) {
   const apiKey = env?.FIREWORKS_API_KEY;
   if (typeof apiKey !== "string" || !apiKey.trim())
     throw new Error("FIREWORKS_API_KEY is required");
-  const provider = chatCompletionsModel({
+  const createModel = overrides.createModel ?? chatCompletionsModel;
+  const createApp = overrides.createApp ?? createOmega;
+  const provider = createModel({
     id: "nexus",
     model: "auto",
     baseUrl: "https://api.fireworks.ai/inference/v1",
     apiKey,
     retry: false,
   });
-  const app = createOmega({
+  const app = createApp({
     providers: [provider],
     agents: [
       {
@@ -43,6 +63,13 @@ export function createCrew(env = process.env) {
         name: "reviewer",
         model: "nexus",
         instructions: REVIEWER,
+        tools: [],
+      },
+      {
+        id: "hourly-reviewer",
+        name: "hourly-reviewer",
+        model: "nexus",
+        instructions: HOURLY_REVIEWER,
         tools: [],
       },
     ],
@@ -75,7 +102,10 @@ export function createCrew(env = process.env) {
         responseFormat:
           "One sentence only under 300 characters, no headings, Markdown or tables.",
       }),
-    review: (summary) => ask("reviewer", summary),
+    review: (summary) =>
+      summary?.phase === "hourly"
+        ? ask("hourly-reviewer", hourlySummary(summary))
+        : ask("reviewer", summary),
   };
 }
 

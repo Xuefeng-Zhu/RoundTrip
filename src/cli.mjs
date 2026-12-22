@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
+  createReadStream,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -21,13 +22,14 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { openSync, readSync, fstatSync, closeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { pathToFileURL } from "node:url";
 import { createCrew } from "./agents.mjs";
 import { corpus } from "./corpus.mjs";
 import { runCrew } from "./workflow.mjs";
 import { buildSteps } from "./pipeline.mjs";
-import { sweep } from "./sweep.mjs";
+import { sweep, HOURLY_REASONS } from "./sweep.mjs";
 import { selectAdapters, artifact } from "./adapters/index.mjs";
 import { makeWire } from "./adapters/json.mjs";
 import { validateSource } from "./converter.mjs";
@@ -210,30 +212,70 @@ function makeLog(dir) {
   };
 }
 
-function readEvents(dir) {
+// ---------------------------------------------------------- hourly reviews
+
+const RENDERER_EVENT_TAIL = 350;
+const HOURLY_REVIEW_ACTIONS = new Set([
+  "CONTINUE",
+  "INVESTIGATE",
+  "UNCONFIRMED",
+]);
+const HOURLY_REVIEW_REASONS = new Set(Object.values(HOURLY_REASONS));
+
+// Compact, enum-safe snapshot of one hourly-review event for report.json.
+// Unknown actions or reasons are normalised instead of passed through, so
+// no free text beyond the enums ever reaches the report.
+export function hourlySnapshot(event) {
+  if (!event || typeof event !== "object" || event.type !== "hourly-review")
+    return null;
+  const recorded = typeof event.review === "string" ? event.review.trim() : "";
+  const review = HOURLY_REVIEW_ACTIONS.has(recorded) ? recorded : "UNCONFIRMED";
+  const reason = HOURLY_REVIEW_REASONS.has(event.reason)
+    ? event.reason
+    : review === recorded
+      ? undefined
+      : HOURLY_REASONS.INVALID_INPUT;
+  const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : null);
+  const snapshot = {
+    ts: typeof event.ts === "string" ? event.ts : null,
+    hour: count(event.hour),
+    batches: count(event.batches),
+    orders: count(event.orders),
+    losses: count(event.losses),
+    remaining: count(event.remaining),
+    review,
+  };
+  if (reason !== undefined) snapshot.reason = reason;
+  return snapshot;
+}
+
+// One pass over events.jsonl after a shift run: the renderer tail stays
+// bounded while every hourly-review snapshot is collected, so hours that
+// scrolled out of the tail are still reported.
+export async function scanEvents(dir, tailLimit = RENDERER_EVENT_TAIL) {
   const file = join(dir, "events.jsonl");
-  if (!existsSync(file)) return [];
-  const fd = openSync(file, "r");
-  let text;
-  try {
-    const size = fstatSync(fd).size;
-    const buf = Buffer.alloc(Math.min(131072, size));
-    readSync(fd, buf, 0, buf.length, size - buf.length);
-    text = buf.toString("utf8");
-  } finally {
-    closeSync(fd);
+  const tail = [];
+  const hourlyReviews = [];
+  if (!existsSync(file) || !Number.isSafeInteger(tailLimit) || tailLimit < 0)
+    return { tail, hourlyReviews };
+  const lines = createInterface({
+    input: createReadStream(file, "utf8"),
+    crlfDelay: Infinity,
+  });
+  for await (const line of lines) {
+    if (!line) continue;
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const snapshot = hourlySnapshot(event);
+    if (snapshot) hourlyReviews.push(snapshot);
+    tail.push(event);
+    if (tail.length > tailLimit) tail.shift();
   }
-  return text
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return undefined;
-      }
-    })
-    .filter((event) => event !== undefined);
+  return { tail, hourlyReviews };
 }
 
 // --------------------------------------------------------- persistent state
@@ -433,10 +475,12 @@ async function main() {
       onEvent: log,
     });
 
+    const { tail, hourlyReviews } = await scanEvents(dir);
     const report = {
       ...result,
       revision: args.revision,
       source: args.input ? "provided CSV" : "synthetic CSV",
+      ...(args.command === "shift" ? { hourlyReviews } : {}),
       runId: state.runId,
       status: "complete",
       mode: args.live ? "live" : "offline",
@@ -444,7 +488,7 @@ async function main() {
       endedAt: new Date().toISOString(),
     };
     const renderer = args.adapter === "exceljs" ? render : renderComparison;
-    save("report.html", renderer(report, readEvents(dir).slice(-350)));
+    save("report.html", renderer(report, tail));
     atomicWriteJson(join(dir, "manifest.json"), manifest(dir, args.adapter));
     save("report.json", `${JSON.stringify(report)}\n`); // last: marks completion
     console.log(
@@ -455,12 +499,17 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  if (error instanceof UsageError) {
-    console.error(`${USAGE}\n${error.message}`);
-    process.exitCode = 2;
-  } else {
-    console.error(`cli: ${error?.stack ?? error}`);
-    process.exitCode = 1;
-  }
-});
+// Act as the CLI only when executed directly; tests import the helpers.
+const invokedAsCli =
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+if (invokedAsCli)
+  main().catch((error) => {
+    if (error instanceof UsageError) {
+      console.error(`${USAGE}\n${error.message}`);
+      process.exitCode = 2;
+    } else {
+      console.error(`cli: ${error?.stack ?? error}`);
+      process.exitCode = 1;
+    }
+  });
