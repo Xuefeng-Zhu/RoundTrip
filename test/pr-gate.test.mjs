@@ -179,7 +179,7 @@ test("missing status then OK retries and passes", async () => {
   });
   assert.equal(result.decision, "needs_review");
   assert.equal(result.status, "OK");
-  assert.deepEqual(sleeps, [5000]);
+  assert.deepEqual(sleeps, [20000]);
 });
 
 test("missing commit then OK retries and passes", async () => {
@@ -199,7 +199,7 @@ test("missing commit then OK retries and passes", async () => {
   });
   assert.equal(result.decision, "needs_review");
   assert.equal(result.status, "OK");
-  assert.deepEqual(sleeps, [5000]);
+  assert.deepEqual(sleeps, [20000]);
 });
 
 test("missing status or commit never passes and fails closed", async () => {
@@ -226,7 +226,7 @@ test("missing status or commit never passes and fails closed", async () => {
     assert.equal(result.decision, "blocked");
     assert.equal(result.status, "UNAVAILABLE");
     assert.equal(calls, 2);
-    assert.deepEqual(sleeps, [5000]);
+    assert.deepEqual(sleeps, [20000]);
   }
 });
 
@@ -248,7 +248,7 @@ test("stale SHA is never accepted even when status is OK", async () => {
   assert.equal(result.decision, "blocked");
   assert.equal(result.status, "UNAVAILABLE");
   assert.equal(calls, 2);
-  assert.deepEqual(sleeps, [5000]);
+  assert.deepEqual(sleeps, [20000]);
 });
 
 test("eventual fresh OK after a stale SHA passes", async () => {
@@ -272,7 +272,7 @@ test("eventual fresh OK after a stale SHA passes", async () => {
     number: "3",
     revision: SHA,
   });
-  assert.deepEqual(sleeps, [5000]);
+  assert.deepEqual(sleeps, [20000]);
 });
 
 test("pending gate retries until OK", async () => {
@@ -292,7 +292,7 @@ test("pending gate retries until OK", async () => {
   });
   assert.equal(result.decision, "needs_review");
   assert.equal(result.status, "OK");
-  assert.deepEqual(sleeps, [5000]);
+  assert.deepEqual(sleeps, [20000]);
 });
 
 test("wrong PR key and missing PR entry retry then fail closed", async () => {
@@ -314,7 +314,7 @@ test("wrong PR key and missing PR entry retry then fail closed", async () => {
     assert.equal(result.decision, "blocked");
     assert.equal(result.status, "UNAVAILABLE");
     assert.equal(calls, 3);
-    assert.deepEqual(sleeps, [5000, 5000]);
+    assert.deepEqual(sleeps, [20000, 20000]);
   }
 });
 
@@ -339,7 +339,7 @@ test("service failures retry with bounded budget", async () => {
   assert.equal(result.decision, "needs_review");
   assert.equal(result.status, "OK");
   assert.equal(calls, 3);
-  assert.deepEqual(sleeps, [5000, 5000]);
+  assert.deepEqual(sleeps, [20000, 20000]);
 });
 
 test("persistent service failure blocks after the budget", async () => {
@@ -360,7 +360,7 @@ test("persistent service failure blocks after the budget", async () => {
   assert.equal(result.decision, "blocked");
   assert.equal(result.status, "UNAVAILABLE");
   assert.equal(calls, 2);
-  assert.deepEqual(sleeps, [5000]);
+  assert.deepEqual(sleeps, [20000]);
 });
 
 test("retry budget is capped at 18 calls", async () => {
@@ -382,7 +382,7 @@ test("retry budget is capped at 18 calls", async () => {
   assert.equal(result.status, "UNAVAILABLE");
   assert.equal(calls, 18);
   assert.equal(sleeps.length, 17);
-  assert.ok(sleeps.every((ms) => ms === 5000));
+  assert.ok(sleeps.every((ms) => ms === 20000));
 });
 
 test("malformed and ambiguous payloads fail closed without retry", async () => {

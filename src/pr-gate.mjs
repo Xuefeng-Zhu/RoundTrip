@@ -13,7 +13,9 @@ const PROJECT_KEY = "Xuefeng-Zhu_RoundTrip";
 const SONAR_URL = `https://sonarcloud.io/api/project_pull_requests/list?project=${PROJECT_KEY}`;
 const BASE_BRANCH = "main";
 const MAX_CALLS = 18;
-const RETRY_DELAY_MS = 5000;
+// Real automatic Sonar analyses can take several minutes; 20s x 17 retries is
+// roughly six minutes queued, well inside the 10 minute job.
+const RETRY_DELAY_MS = 20000;
 const REQUEST_TIMEOUT_MS = 5000;
 const NUMBER_RE = /^[1-9][0-9]{0,14}$/;
 const SHA_RE = /^[0-9a-f]{40}$/;

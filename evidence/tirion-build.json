@@ -345,5 +345,15 @@
     "successful_patch_operations": {
       "search_replace test/briefing.test.mjs": 1
     }
+  },
+  {
+    "session_id": "sess_7cae2b6653ded1f6",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T16:13:51.540000+00:00",
+    "successful_patch_operations": {
+      "search_replace src/pr-gate.mjs": 1,
+      "search_replace test/pr-gate.test.mjs": 1
+    }
   }
 ]
