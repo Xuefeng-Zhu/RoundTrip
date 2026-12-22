@@ -21,7 +21,14 @@ jobs:
       - run: "python -m pip install --require-hashes --only-binary=:all: -r requirements.txt"
       - run: npm ci --ignore-scripts
       - run: npm test
-      - run: node examples/verify-night.mjs
       - run: node examples/catalog.mjs
       - run: npm run demo
       - run: node -e "const r = require('./runs/demo/report.json'); if (r.after.distinctIds !== 12 || r.remaining.length || r.control.length !== 12 || r.verdict !== 'needs_review') process.exit(1)"
+      - name: Verify nightly evidence and export morning report
+        run: npm run morning
+      - name: Omega checks Sonar for this PR head
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node src/pr-gate.mjs

@@ -229,5 +229,121 @@
     "successful_patch_operations": {
       "search_replace examples/verify-night.mjs": 6
     }
+  },
+  {
+    "session_id": "sess_767e2174aa54cf47",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:46:08.502000+00:00",
+    "successful_patch_operations": {
+      "search_replace examples/verify-night.mjs": 1,
+      "write_file examples/verify-night.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_2ac9fb20936a4f49",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:46:37.614000+00:00",
+    "successful_patch_operations": {
+      "write_file src/pr-gate.mjs": 1,
+      "write_file test/pr-gate.test.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_e3d9db127ed7d2c4",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:47:08.800000+00:00",
+    "successful_patch_operations": {
+      "search_replace src/briefing.mjs": 20,
+      "write_file src/briefing.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_8408595bb87ca3fd",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:49:10.526000+00:00",
+    "successful_patch_operations": {
+      "search_replace examples/verify-night.mjs": 5,
+      "search_replace src/pr-gate.mjs": 1,
+      "search_replace test/pr-gate.test.mjs": 4
+    }
+  },
+  {
+    "session_id": "sess_6fd1be40281b4eef",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:52:29.743000+00:00",
+    "successful_patch_operations": {
+      "search_replace src/briefing.mjs": 7,
+      "write_file src/briefing.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_93d9c3b43c06cd7f",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:52:38.641000+00:00",
+    "successful_patch_operations": {
+      "create_file examples/morning.mjs": 1,
+      "search_replace src/cli.mjs": 4
+    }
+  },
+  {
+    "session_id": "sess_49cbadf0b6427c6e",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:54:13.896000+00:00",
+    "successful_patch_operations": {
+      "search_replace examples/verify-night.mjs": 3
+    }
+  },
+  {
+    "session_id": "sess_572f304604573257",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:55:27.536000+00:00",
+    "successful_patch_operations": {
+      "search_replace test/briefing.test.mjs": 1,
+      "write_file test/briefing.test.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_44c83c10a92dc379",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T15:58:01.363000+00:00",
+    "successful_patch_operations": {
+      "write_file test/shift-artifact.test.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_30041c0df69f8424",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T16:00:02.975000+00:00",
+    "successful_patch_operations": {
+      "write_file src/briefing.mjs": 2
+    }
+  },
+  {
+    "session_id": "sess_1d946f723725e52c",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T16:03:08.264000+00:00",
+    "successful_patch_operations": {
+      "write_file test/briefing.test.mjs": 1
+    }
+  },
+  {
+    "session_id": "sess_c3ceb5dd1a5abb3a",
+    "provider": "fireworks",
+    "model": "auto",
+    "started_utc": "2026-12-22T16:07:49.459000+00:00",
+    "successful_patch_operations": {
+      "search_replace test/briefing.test.mjs": 1
+    }
   }
 ]

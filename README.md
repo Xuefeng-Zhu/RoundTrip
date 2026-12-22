@@ -10,17 +10,29 @@ RoundTrip checks whether a transformation silently changes your data. One CSV tr
 
 These are measured findings on synthetic data. A single row can have multiple findings. The all-text control preserves identifiers but fails all 12 amount checks in each pipeline. The repaired amounts sum to 4,495.99.
 
-## Overnight evidence
+## Morning report · 22 December
 
-[Morning report and verification steps](evidence/night-79fda4e/README.md) · [Full compressed log](evidence/night-79fda4e/events.jsonl.gz) · [Machine-readable report](evidence/night-79fda4e/report.json)
+[One-page PDF](evidence/night-9f4edb5/morning.pdf) · [Run, logs and verification](evidence/night-9f4edb5/README.md) · [Build handoffs](evidence/build-handoffs.jsonl)
 
-On December 22 UTC, revision `79fda4e` ran unattended for **6 hours 10 minutes**. ExcelJS, JavaScript JSON and Pandas each processed the same 17,965,056 synthetic orders. The repaired exports had zero measured discrepancies. **All six hourly model reviews were unconfirmed.** Independent batch totals matched each hourly snapshot. The final reviewer requested a human policy check. The separate crash test below used a short run.
+**Should `NA` and `NULL` stay in the notes?** The proposed rule preserves both strings. A person who knows what the notes mean still needs to confirm that choice.
 
-Verify the archived log locally with Node.js 24. This requires no credentials or network access.
+In **6 hours 10 minutes**, each pipeline processed the same **16,381,440 synthetic orders**. All 31,995 batches passed the repair checks. Six hourly reviews recommended continuing. The final reviewer requested a policy check. These results belong to [revision 9f4edb5](https://github.com/Xuefeng-Zhu/RoundTrip/commit/9f4edb5dd3ebde3a9914fc3be85e0d8e1e257f85). The [previous run](evidence/night-79fda4e/README.md) had six unconfirmed reviews. We separated the hourly decisions from the final policy and Sonar review before the next run.
+
+[![Order export review with the two rounded IDs, the proposed notes policy and the three pipeline totals](evidence/night-9f4edb5/morning.png)](evidence/night-9f4edb5/morning.pdf)
+
+With Node.js 24, verify both archives and regenerate the current view of the December 22 run offline. Open **runs/morning/morning.html** and expand the hourly reviews. No credentials, dependencies or live model calls are required for this command.
 
 ```sh
-node examples/verify-night.mjs
+npm run morning
 ```
+
+Every new `shift` also writes its own `morning.html` alongside the detailed `report.html`. Keep these files private when running on your own data.
+
+## How Omega and Tirion work together
+
+- **Build.** A local [Omega workflow](evidence/build.md) handed scoped changes to Tirion running on Fireworks Nexus Auto. Omega recorded the changed files and checked their syntax. The [handoff log](evidence/build-handoffs.jsonl) connects each session to the [Tirion edit record](evidence/tirion-build.json). Independent tests and review followed.
+- **Run.** Omega passes Scout’s diagnosis to Tirion, validates the proposed types, writes the exports and compares them with the original CSV. [Recovery evidence](evidence/adapters.jsonl) shows a separate short run resuming at verification after a process kill.
+- **Review.** On pull requests to main, [CI](.github/workflows/checks.yml) calls the [Omega PR workflow](src/pr-gate.mjs). It checks the public SonarQube Cloud result for the PR number, base and exact head SHA. An error, invalid response or timeout fails the job. A passing result requests human review. The job has read-only repository access and cannot merge or enforce branch protection.
 
 ## Compare the pipelines
 

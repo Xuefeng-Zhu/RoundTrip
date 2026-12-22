@@ -35,6 +35,7 @@ import { makeWire } from "./adapters/json.mjs";
 import { validateSource } from "./converter.mjs";
 import { renderComparison } from "./comparison.mjs";
 import { render } from "./report.mjs";
+import { renderBriefing } from "./briefing.mjs";
 
 const USAGE = [
   "usage: node src/cli.mjs demo  [--adapter exceljs|json|pandas|all] [--out PATH] [--input PATH] [--pause-before STEP]",
@@ -379,9 +380,10 @@ function wrapSteps(steps, { log, pauseBefore }) {
 // --------------------------------------------------------------------- main
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-function manifest(dir, adapterId) {
+function manifest(dir, adapterId, morning = false) {
   const adapters = selectAdapters(adapterId);
   const files = ["original.csv", "proposed-policy.json", "report.html"];
+  if (morning) files.push("morning.html");
   for (const adapter of adapters) {
     for (const mode of ["baseline", "control", "repair"])
       files.push(artifact(adapter, mode, adapters.length > 1));
@@ -395,6 +397,22 @@ function complete(dir, args, csv) {
   const report = tryReadJson(join(dir, "report.json"));
   const prior = loadOrCreateState(dir, args, csv);
   const completed = tryReadJson(join(dir, "completed.json"));
+  const stored = tryReadJson(join(dir, "manifest.json"));
+  // Legacy shift runs predate morning.html; only require it when the stored
+  // manifest records it or the file exists on disk.
+  const morning =
+    args.command === "shift" &&
+    stored !== null &&
+    typeof stored === "object" &&
+    !Array.isArray(stored) &&
+    (Object.hasOwn(stored, "morning.html") ||
+      existsSync(join(dir, "morning.html")));
+  let current;
+  try {
+    current = manifest(dir, args.adapter, morning);
+  } catch {
+    throw new Error("Corrupt completed run");
+  }
   if (
     !report ||
     prior.runId !== report.runId ||
@@ -403,8 +421,7 @@ function complete(dir, args, csv) {
     Object.keys(completed.value).some(
       (k) => JSON.stringify(completed.value[k]) !== JSON.stringify(report[k]),
     ) ||
-    JSON.stringify(tryReadJson(join(dir, "manifest.json"))) !==
-      JSON.stringify(manifest(dir, args.adapter))
+    JSON.stringify(stored) !== JSON.stringify(current)
   )
     throw new Error("Corrupt completed run");
   console.log(`run ${report.runId} is already complete (${report.mode})`);
@@ -492,7 +509,12 @@ async function main() {
         ? render
         : renderComparison;
     save("report.html", renderer(report, tail));
-    atomicWriteJson(join(dir, "manifest.json"), manifest(dir, args.adapter));
+    const morning = args.command === "shift";
+    if (morning) save("morning.html", renderBriefing(report));
+    atomicWriteJson(
+      join(dir, "manifest.json"),
+      manifest(dir, args.adapter, morning),
+    );
     save("report.json", `${JSON.stringify(report)}\n`); // last: marks completion
     console.log(
       `complete: run ${report.runId} (${report.mode}) written to ${dir}`,

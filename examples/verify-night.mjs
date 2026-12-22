@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { createReadStream, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { createGunzip } from "node:zlib";
+
 const ADAPTERS = ["exceljs", "json", "pandas"];
 const COUNT_KEYS = ["baselineFindings", "losses", "remaining"];
 const TOTAL_KEYS = ["batches", "orders", "losses", "remaining"];
@@ -16,26 +18,81 @@ const ACTIONS = Object.freeze({
   UNCONFIRMED: "UNCONFIRMED",
 });
 const REVIEWS = new Set(Object.values(ACTIONS));
-const EVIDENCE_DIR = join(
-  import.meta.dirname,
-  "..",
-  "evidence",
-  "night-79fda4e",
+const EXPECTED_EVENTS = Object.freeze(
+  [
+    ["started", "scan"],
+    ["step-start", "scan"],
+    ["step-end", "scan"],
+    ["step-start", "scout"],
+    ["step-end", "scout"],
+    ["step-start", "repair"],
+    ["step-end", "repair"],
+    ["step-start", "verify"],
+    ["step-end", "verify"],
+    ["step-start", "sweep"],
+    ["step-end", "sweep"],
+    ["step-start", "review"],
+    ["step-end", "review"],
+    ["completed", "review"],
+  ].map(([type, step]) => Object.freeze({ type, step })),
 );
-const RUN_FILE = join(EVIDENCE_DIR, "run.json");
-const REPORT_FILE = join(EVIDENCE_DIR, "report.json");
-const EVENTS_FILE = join(EVIDENCE_DIR, "events.jsonl.gz");
+const SWEEP_CURSOR = EXPECTED_EVENTS.findIndex(
+  (item) => item.type === "step-end" && item.step === "sweep",
+);
+const FORBIDDEN_EVENT_TYPES = new Set([
+  "paused",
+  "pause",
+  "step-error",
+  "failed",
+  "error",
+]);
+const BUNDLES = [
+  {
+    dir: "night-79fda4e",
+    label: "historical",
+    hourlyAction: ACTIONS.UNCONFIRMED,
+    hasHourlyReport: false,
+    digests: {
+      "run.json":
+        "625e1aa0b5d6396aa1b5d7b9116fc830b18facc554535a6bc7f941d4dff5f731",
+      "report.json":
+        "c6200f5a995b29b2b6d3710ee67bfa39d74c295e056e8d646bc1882dfdaa17b8",
+      "events.jsonl.gz":
+        "d3b829a85131190700f30e694c7458ec49ecc89e209dc733b2cb3b012403c68a",
+    },
+  },
+  {
+    dir: "night-9f4edb5",
+    label: "new",
+    hourlyAction: ACTIONS.CONTINUE,
+    hasHourlyReport: true,
+    runId: "run-mxyffiu4-dd5a906e",
+    revision: "9f4edb5dd3ebde3a9914fc3be85e0d8e1e257f85",
+    analysisId: "8c7d12db-66b1-4ffd-8331-f1fab14287ec",
+    digests: {
+      "run.json":
+        "6ff5f4c0f905d7a78b9a5b6e639708655f83dcdae338e1a4d2d22e3a050de5e9",
+      "report.json":
+        "93f2bbf529f6ea995de27c8ba3a412ac30126b2e5e4883ca6365007ec32f9743",
+      "events.jsonl.gz":
+        "73594a927c4caefcab5911b51042ee71c5a5ef324a5665a4d6c477c0867e789e",
+    },
+  },
+];
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
 const validTime = (value) =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
 const isSha = (value) => /^[0-9a-f]{40}$/i.test(value ?? "");
+
 function check(ok, message) {
   if (!ok) throw new Error(message);
 }
+
 const hasAdapters = (ids) =>
   ids.length === ADAPTERS.length &&
   new Set(ids).size === ADAPTERS.length &&
   ADAPTERS.every((id) => ids.includes(id));
+
 function requireCounts(obj, keys, label) {
   for (const key of keys)
     check(
@@ -43,10 +100,18 @@ function requireCounts(obj, keys, label) {
       `${label}.${key} must be a non-negative integer`,
     );
 }
-function validateStatic(run, report) {
-  const rev = run?.config?.revision;
+
+function reviewAction(value, label) {
+  const action = value?.review ?? value?.action;
+  check(REVIEWS.has(action), `${label}: invalid review action`);
+  if (value?.review !== undefined && value?.action !== undefined)
+    check(value.review === value.action, `${label}: review action mismatch`);
+  return action;
+}
+
+function validateConfig(run, report) {
   check(
-    run.config.live === true &&
+    run?.config?.live === true &&
       run.config.adapter === "all" &&
       run.config.command === "shift",
     "expected a live all-adapter shift",
@@ -56,36 +121,94 @@ function validateStatic(run, report) {
       run.config.project === "Xuefeng-Zhu_RoundTrip",
     "Sonar project mismatch",
   );
+}
+
+function validateRunIdentity(bundle, run, report) {
   check(
     typeof run?.runId === "string" && run.runId && report?.runId === run.runId,
     "runId mismatch",
   );
-  check(
-    report?.status === "complete" && report.mode === "live",
-    "report must be live and complete",
-  );
+  if (bundle.runId)
+    check(
+      run.runId === bundle.runId && report.runId === bundle.runId,
+      "new runId mismatch",
+    );
+}
+
+function validateRevision(bundle, run, report) {
+  const rev = run?.config?.revision;
   check(
     isSha(rev) && report.revision === rev && report.gate?.revision === rev,
     "revision mismatch",
   );
+  if (bundle.revision)
+    check(
+      rev === bundle.revision &&
+        report.revision === bundle.revision &&
+        report.gate?.revision === bundle.revision,
+      "new revision mismatch",
+    );
+}
+
+function validateGate(bundle, report) {
   check(
     report.gate?.status === "OK" && report.gate.analysisId?.length > 0,
     "gate OK/analysisId required",
   );
+  if (bundle.analysisId)
+    check(
+      report.gate?.analysisId === bundle.analysisId,
+      "new analysisId mismatch",
+    );
+}
+
+function validatePipelines(pipelines) {
   check(
-    Array.isArray(report.pipelines) &&
-      hasAdapters(report.pipelines.map((p) => p?.id)),
+    Array.isArray(pipelines) && hasAdapters(pipelines.map((p) => p?.id)),
     "pipeline adapters invalid",
   );
-  validateSamples(report.pipelines);
+  validateControls(pipelines);
+  validateSamples(pipelines);
+}
+
+function validateStatic(bundle, run, report) {
+  validateConfig(run, report);
+  validateRunIdentity(bundle, run, report);
+  check(
+    report?.status === "complete" && report.mode === "live",
+    "report must be live and complete",
+  );
+  validateRevision(bundle, run, report);
+  validateGate(bundle, report);
+  validatePipelines(report.pipelines);
   validateShift(report.shift);
   check(
-    ["INSPECT_POLICY", "CHECK_SONAR", "INVESTIGATE", "UNCONFIRMED"].includes(
-      report.reviewerAction,
-    ) && typeof report.verdict === "string",
-    "reviewerAction/verdict missing",
+    report.verdict === "needs_review" &&
+      report.reviewerAction === "INSPECT_POLICY",
+    "original verdict/reviewer action required",
   );
 }
+
+function validateControls(pipelines) {
+  for (const p of pipelines) {
+    const label = `pipeline ${p?.id}`;
+    const control = p?.control;
+    check(
+      Array.isArray(control) && control.length === SAMPLE_SIZE,
+      `${label}: control length invalid`,
+    );
+    control.forEach((item, index) => {
+      const row = index + 2;
+      check(
+        item?.code === "TYPE_MISMATCH" &&
+          item?.field === "amount" &&
+          item?.row === row,
+        `${label}: control ${index + 1} must be amount TYPE_MISMATCH row ${row}`,
+      );
+    });
+  }
+}
+
 function validateSamples(pipelines) {
   for (const p of pipelines) {
     const label = `pipeline ${p?.id}`,
@@ -99,12 +222,9 @@ function validateSamples(pipelines) {
       ok,
       `${label}: after needs ${SAMPLE_SIZE} distinct IDs and 0 findings`,
     );
-    check(
-      Array.isArray(p?.control) && p.control.length === SAMPLE_SIZE,
-      `${label}: control length invalid`,
-    );
   }
 }
+
 function validateShift(shift) {
   check(shift && typeof shift === "object", "report.shift missing");
   requireCounts(shift, TOTAL_KEYS, "report.shift");
@@ -124,6 +244,7 @@ function validateShift(shift) {
       `shift.perAdapter.${id}.remaining must be 0`,
     );
 }
+
 const initialState = (runId) => ({
   runId,
   batches: 0,
@@ -139,20 +260,31 @@ const initialState = (runId) => ({
   hourly: [],
   pendingHour: null,
   completed: 0,
+  cursor: 0,
   firstTs: null,
   lastTs: null,
+  lastEventTs: null,
 });
+
 function acceptHourlyEvent(state, event) {
   check(
-    event.hour === state.hourly.length + 1 &&
-      event.hour <= HOURS &&
-      REVIEWS.has(event.review),
-    "bad hourly review",
+    event.hour === state.hourly.length + 1 && event.hour <= HOURS,
+    "bad hourly review hour",
   );
   requireCounts(event, TOTAL_KEYS, `hourly-review hour ${event.hour}`);
-  state.pendingHour = event;
+  const review = reviewAction(event, "hourly-review");
+  state.pendingHour = {
+    ts: event.ts,
+    hour: event.hour,
+    batches: event.batches,
+    orders: event.orders,
+    losses: event.losses,
+    remaining: event.remaining,
+    review,
+  };
 }
-function applyBatch(state, event) {
+
+function applyBatch(state, event, ts) {
   check(
     event.seed === START_SEED + state.batches && event.orders === BATCH_SIZE,
     "seed/orders mismatch",
@@ -184,8 +316,8 @@ function applyBatch(state, event) {
   state.orders += event.orders;
   state.losses += losses;
   state.remaining += remaining;
-  state.lastTs = Date.parse(event.ts);
-  state.firstTs ??= state.lastTs;
+  state.lastTs = ts;
+  state.firstTs ??= ts;
   if (state.pendingHour) {
     for (const key of TOTAL_KEYS)
       check(
@@ -196,28 +328,61 @@ function applyBatch(state, event) {
     state.pendingHour = null;
   }
 }
+
+function isForbiddenEvent(event) {
+  const type = typeof event?.type === "string" ? event.type : "";
+  return FORBIDDEN_EVENT_TYPES.has(type) || /pause|error|fail/i.test(type);
+}
+
+function advanceEvent(state, event) {
+  const expected = EXPECTED_EVENTS[state.cursor];
+  check(
+    expected !== undefined &&
+      event.type === expected.type &&
+      event.step === expected.step,
+    "unexpected event sequence",
+  );
+  state.cursor += 1;
+}
+
+function processSweepEvent(state, event, ts) {
+  check(state.cursor === SWEEP_CURSOR, "batch/hourly-review only within sweep");
+  if (event.type === "batch") applyBatch(state, event, ts);
+  else acceptHourlyEvent(state, event);
+}
+
 function processEvent(event, state) {
+  if (event?.type === "checkpoint") return;
   check(
     event?.runId === state.runId && validTime(event.ts),
     "event runId/timestamp invalid",
   );
+  const ts = Date.parse(event.ts);
   check(
-    !state.completed && !["step-error", "failed"].includes(event.type),
-    "unexpected event after completion or failed step",
+    state.lastEventTs === null || ts >= state.lastEventTs,
+    "event timestamps must be monotonic",
   );
+  state.lastEventTs = ts;
+  check(!state.completed, "unexpected event after completion");
+  check(!isForbiddenEvent(event), "paused or failed event");
   if (state.pendingHour)
     check(event.type === "batch", "hourly-review must precede its batch");
-  if (event.type === "batch") applyBatch(state, event);
-  else if (event.type === "completed") state.completed += 1;
-  else if (event.type === "hourly-review") acceptHourlyEvent(state, event);
+  if (event.type === "batch" || event.type === "hourly-review") {
+    processSweepEvent(state, event, ts);
+    return;
+  }
+  advanceEvent(state, event);
+  if (event.type === "completed") state.completed += 1;
 }
-async function scanEvents(state) {
-  const stream = createReadStream(EVENTS_FILE);
+
+async function scanEvents(eventsFile, state) {
+  const stream = createReadStream(eventsFile);
   const input = stream.pipe(createGunzip());
   stream.on("error", (error) => input.destroy(error));
   for await (const line of createInterface({ input, crlfDelay: Infinity }))
     if (line.trim()) processEvent(JSON.parse(line), state);
 }
+
 function compareTotals(state, shift) {
   for (const key of TOTAL_KEYS)
     check(state[key] === shift[key], `shift.${key} mismatch`);
@@ -232,15 +397,56 @@ function compareTotals(state, shift) {
     "cumulative totals invalid",
   );
 }
+
+function compareHourly(bundle, report, state) {
+  check(state.hourly.length === HOURS, "need six hourly snapshots");
+  state.hourly.forEach((snapshot, index) => {
+    check(snapshot.hour === index + 1, "hourly snapshots out of order");
+    check(
+      snapshot.review === bundle.hourlyAction,
+      "hourly review action mismatch",
+    );
+  });
+  if (!bundle.hasHourlyReport) return;
+  const expected = report.hourlyReviews;
+  check(
+    Array.isArray(expected) && expected.length === HOURS,
+    "hourlyReviews length invalid",
+  );
+  expected.forEach((item, index) => {
+    const snapshot = state.hourly[index];
+    check(
+      item?.hour === index + 1 && item.hour === snapshot.hour,
+      "hourlyReviews hour mismatch",
+    );
+    check(item?.ts === snapshot.ts, "hourlyReviews ts mismatch");
+    for (const key of TOTAL_KEYS)
+      check(item?.[key] === snapshot[key], `hourlyReviews.${key} mismatch`);
+    const action = reviewAction(item, "hourlyReviews");
+    check(action === snapshot.review, "hourlyReviews action mismatch");
+  });
+}
+
+function validateFinalState(bundle, report, state) {
+  check(!state.pendingHour, "hourly-review without matching batch");
+  check(state.cursor === EXPECTED_EVENTS.length, "incomplete event sequence");
+  check(state.completed === 1, "need exactly one completed event");
+  check(
+    state.batches > 0 && state.lastTs - state.firstTs >= HOURS * MS_PER_HOUR,
+    "batches must span >=6h",
+  );
+  compareHourly(bundle, report, state);
+  compareTotals(state, report.shift);
+}
+
 function reviewText(value) {
   if (value === "INSPECT_POLICY") return "INSPECT_POLICY";
   if (value === "CHECK_SONAR") return "CHECK_SONAR";
   check(REVIEWS.has(value), "invalid review action");
-  if (value === ACTIONS.UNCONFIRMED) return "UNCONFIRMED (uncertain)";
-  if (value === ACTIONS.INVESTIGATE) return "INVESTIGATE";
-  return "CONTINUE";
+  return value;
 }
-function printReport(report, state) {
+
+function printReport(bundle, report, state) {
   for (const key of TOTAL_KEYS)
     check(isCount(state[key]), `state.${key} must be a non-negative integer`);
   check(isCount(state.batches), "state.batches must be a non-negative integer");
@@ -259,6 +465,7 @@ function printReport(report, state) {
       return `hour ${index + 1}=${reviewText(h.review)}`;
     })
     .join("; ");
+  console.log(`Archive: ${bundle.label}`);
   console.log(
     `Batches=${state.batches} orders=${state.orders} losses=${state.losses} remaining=${state.remaining}`,
   );
@@ -276,31 +483,38 @@ function printReport(report, state) {
     "This checks local consistency only. Review the original artifacts before adoption.",
   );
 }
+
+function verifyDigests(dir, digests) {
+  for (const name of ["run.json", "report.json", "events.jsonl.gz"])
+    check(
+      typeof digests?.[name] === "string" &&
+        createHash("sha256")
+          .update(readFileSync(join(dir, name)))
+          .digest("hex") === digests[name],
+      `archive digest mismatch: ${name}`,
+    );
+}
+
+async function verifyBundle(bundle) {
+  const dir = join(import.meta.dirname, "..", "evidence", bundle.dir);
+  verifyDigests(dir, bundle.digests);
+  const run = JSON.parse(readFileSync(join(dir, "run.json"), "utf8")),
+    report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
+  validateStatic(bundle, run, report);
+  const state = initialState(run.runId);
+  await scanEvents(join(dir, "events.jsonl.gz"), state);
+  validateFinalState(bundle, report, state);
+  printReport(bundle, report, state);
+}
+
 async function main() {
   check(
     process.argv.length === 2,
     "usage: node examples/verify-night.mjs (no arguments)",
   );
-  const run = JSON.parse(readFileSync(RUN_FILE, "utf8")),
-    report = JSON.parse(readFileSync(REPORT_FILE, "utf8"));
-  validateStatic(run, report);
-  const state = initialState(run.runId);
-  await scanEvents(state);
-  check(!state.pendingHour, "hourly-review without matching batch");
-  check(
-    state.hourly.length === HOURS && state.completed >= 1,
-    "need 6 hourly snapshots and completed event",
-  );
-  state.hourly.forEach((snapshot, index) =>
-    check(snapshot.hour === index + 1, "hourly snapshots out of order"),
-  );
-  check(
-    state.batches > 0 && state.lastTs - state.firstTs >= HOURS * MS_PER_HOUR,
-    "batches must span >=6h",
-  );
-  compareTotals(state, report.shift);
-  printReport(report, state);
+  for (const bundle of BUNDLES) await verifyBundle(bundle);
 }
+
 main().catch(() => {
   console.error(
     "Verification failed. Check the bundled evidence and rerun without arguments.",
