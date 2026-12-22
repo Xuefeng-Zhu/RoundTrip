@@ -21,7 +21,7 @@ jobs:
       - run: "python -m pip install --require-hashes --only-binary=:all: -r requirements.txt"
       - run: npm ci --ignore-scripts
       - run: npm test
-      - run: node examples/verify-night.mjs evidence/night-79fda4e
+      - run: node examples/verify-night.mjs
       - run: node examples/catalog.mjs
       - run: npm run demo
       - run: node -e "const r = require('./runs/demo/report.json'); if (r.after.distinctIds !== 12 || r.remaining.length || r.control.length !== 12 || r.verdict !== 'needs_review') process.exit(1)"

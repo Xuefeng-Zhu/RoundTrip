@@ -19,7 +19,7 @@ On December 22 UTC, revision `79fda4e` ran unattended for **6 hours 10 minutes**
 Verify the archived log locally with Node.js 24. This requires no credentials or network access.
 
 ```sh
-node examples/verify-night.mjs evidence/night-79fda4e
+node examples/verify-night.mjs
 ```
 
 ## Compare the pipelines

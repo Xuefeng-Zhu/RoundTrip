@@ -10,9 +10,22 @@ const BATCH_SIZE = 512,
   START_SEED = 1000,
   HOURS = 6,
   MS_PER_HOUR = 3600000;
-const REVIEWS = new Set(["CONTINUE", "INVESTIGATE", "UNCONFIRMED"]);
+const ACTIONS = Object.freeze({
+  CONTINUE: "CONTINUE",
+  INVESTIGATE: "INVESTIGATE",
+  UNCONFIRMED: "UNCONFIRMED",
+});
+const REVIEWS = new Set(Object.values(ACTIONS));
+const EVIDENCE_DIR = join(
+  import.meta.dirname,
+  "..",
+  "evidence",
+  "night-79fda4e",
+);
+const RUN_FILE = join(EVIDENCE_DIR, "run.json");
+const REPORT_FILE = join(EVIDENCE_DIR, "report.json");
+const EVENTS_FILE = join(EVIDENCE_DIR, "events.jsonl.gz");
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
-const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 const validTime = (value) =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
 const isSha = (value) => /^[0-9a-f]{40}$/i.test(value ?? "");
@@ -67,8 +80,9 @@ function validateStatic(run, report) {
   validateSamples(report.pipelines);
   validateShift(report.shift);
   check(
-    typeof report.reviewerAction === "string" &&
-      typeof report.verdict === "string",
+    ["INSPECT_POLICY", "CHECK_SONAR", "INVESTIGATE", "UNCONFIRMED"].includes(
+      report.reviewerAction,
+    ) && typeof report.verdict === "string",
     "reviewerAction/verdict missing",
   );
 }
@@ -197,8 +211,8 @@ function processEvent(event, state) {
   else if (event.type === "completed") state.completed += 1;
   else if (event.type === "hourly-review") acceptHourlyEvent(state, event);
 }
-async function scanEvents(file, state) {
-  const stream = createReadStream(file);
+async function scanEvents(state) {
+  const stream = createReadStream(EVENTS_FILE);
   const input = stream.pipe(createGunzip());
   stream.on("error", (error) => input.destroy(error));
   for await (const line of createInterface({ input, crlfDelay: Infinity }))
@@ -218,39 +232,44 @@ function compareTotals(state, shift) {
     "cumulative totals invalid",
   );
 }
-function reviewText(value, reason) {
-  if (value !== "UNCONFIRMED") return String(value ?? "—");
-  return reason
-    ? `UNCONFIRMED (explicitly uncertain, reason=${reason})`
-    : "UNCONFIRMED";
+function reviewText(value) {
+  if (value === "INSPECT_POLICY") return "INSPECT_POLICY";
+  if (value === "CHECK_SONAR") return "CHECK_SONAR";
+  check(REVIEWS.has(value), "invalid review action");
+  if (value === ACTIONS.UNCONFIRMED) return "UNCONFIRMED (uncertain)";
+  if (value === ACTIONS.INVESTIGATE) return "INVESTIGATE";
+  return "CONTINUE";
 }
-function printReport(dir, run, report, state) {
+function printReport(report, state) {
+  for (const key of TOTAL_KEYS)
+    check(isCount(state[key]), `state.${key} must be a non-negative integer`);
+  check(isCount(state.batches), "state.batches must be a non-negative integer");
+  for (const id of ADAPTERS)
+    requireCounts(state.perAdapter[id], COUNT_KEYS, `state.perAdapter.${id}`);
   const uncertain =
-    report.reviewerAction === "UNCONFIRMED" ||
-    state.hourly.some((h) => h.review === "UNCONFIRMED");
+    report.reviewerAction === ACTIONS.UNCONFIRMED ||
+    state.hourly.some((h) => h.review === ACTIONS.UNCONFIRMED);
   const per = ADAPTERS.map(
     (id) =>
-      `${id} ${COUNT_KEYS.map((k) => k + "=" + state.perAdapter[id][k]).join(" ")}`,
+      `${id} ${COUNT_KEYS.map((k) => `${k}=${state.perAdapter[id][k]}`).join(" ")}`,
   ).join("; ");
   const hours = state.hourly
-    .map((h) => `hour ${h.hour}=${reviewText(h.review, h.reason)}`)
+    .map((h, index) => {
+      check(h.hour === index + 1, "hourly snapshot hour invalid");
+      return `hour ${index + 1}=${reviewText(h.review)}`;
+    })
     .join("; ");
-  const span = ((state.lastTs - state.firstTs) / MS_PER_HOUR).toFixed(2);
   console.log(
-    `Evidence: ${dir}\nRun ID: ${run.runId}\nRevision SHA: ${run.config.revision}`,
+    `Batches=${state.batches} orders=${state.orders} losses=${state.losses} remaining=${state.remaining}`,
   );
   console.log(
-    `Sonar analysis ID: ${report.gate.analysisId} (report.json gate OK; no live Sonar check)`,
+    `Sweep span in seconds: ${Math.floor((state.lastTs - state.firstTs) / 1000)}`,
   );
-  console.log(
-    `Batches=${state.batches} orders=${state.orders} losses=${state.losses} remaining=${state.remaining} span=${span}h`,
-  );
-  console.log(`Per-adapter: ${per}\nHourly reviews: ${hours}`);
-  console.log(
-    `reviewerAction: ${reviewText(report.reviewerAction)}; verdict: ${report.verdict}`,
-  );
+  console.log(`Per-adapter: ${per}`);
+  console.log(`Hourly reviews: ${hours}`);
+  console.log(`Reviewer action: ${reviewText(report.reviewerAction)}`);
   const result = uncertain
-    ? "Batch totals match. Unconfirmed hourly checks require human review."
+    ? "Batch totals match. Unconfirmed checks require human review."
     : "local consistency checks passed";
   console.log(`Result: ${result}`);
   console.log(
@@ -258,16 +277,15 @@ function printReport(dir, run, report, state) {
   );
 }
 async function main() {
-  const dir = process.argv[2];
   check(
-    typeof dir === "string" && dir.length > 0,
-    "usage: node examples/verify-night.mjs <run-dir>",
+    process.argv.length === 2,
+    "usage: node examples/verify-night.mjs (no arguments)",
   );
-  const run = readJson(join(dir, "run.json")),
-    report = readJson(join(dir, "report.json"));
+  const run = JSON.parse(readFileSync(RUN_FILE, "utf8")),
+    report = JSON.parse(readFileSync(REPORT_FILE, "utf8"));
   validateStatic(run, report);
   const state = initialState(run.runId);
-  await scanEvents(join(dir, "events.jsonl.gz"), state);
+  await scanEvents(state);
   check(!state.pendingHour, "hourly-review without matching batch");
   check(
     state.hourly.length === HOURS && state.completed >= 1,
@@ -281,9 +299,11 @@ async function main() {
     "batches must span >=6h",
   );
   compareTotals(state, report.shift);
-  printReport(dir, run, report, state);
+  printReport(report, state);
 }
-main().catch((error) => {
-  console.error(`verify-night: ${error.message}`);
+main().catch(() => {
+  console.error(
+    "Verification failed. Check the bundled evidence and rerun without arguments.",
+  );
   process.exitCode = 1;
 });

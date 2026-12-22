@@ -16,7 +16,7 @@
 
 ## Verify the run
 
-Run `node examples/verify-night.mjs evidence/night-79fda4e` at the repository root. The verifier recomputes counts from the [full event stream](events.jsonl.gz) and checks them against the [run settings](run.json) and [report](report.json). The SHA-256 of the decompressed JSONL is `5d73d0a64d58a5e026cdcdba6d0f54b6c051c9909888b0f10005f0f6a9e53c69`.
+Run `node examples/verify-night.mjs` at the repository root. The verifier recomputes counts from the [full event stream](events.jsonl.gz) and checks them against the [run settings](run.json) and [report](report.json). The SHA-256 of the decompressed JSONL is `5d73d0a64d58a5e026cdcdba6d0f54b6c051c9909888b0f10005f0f6a9e53c69`.
 
 - Run `run-mxxyegzz-024f5bab` used [revision 79fda4e](https://github.com/Xuefeng-Zhu/RoundTrip/commit/79fda4eb36a863c04138af55a5ccdad426b3b6c7).
 - [GitHub Actions](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/50978663242) passed. [Sonar analysis cb251d3a](https://sonarcloud.io/api/qualitygates/project_status?analysisId=cb251d3a-293a-4b08-8928-32c2dce088e0) returned OK for this revision. This checks the source code. The workflow verifies exported data separately.
