@@ -487,7 +487,10 @@ async function main() {
       startedAt: state.startedAt,
       endedAt: new Date().toISOString(),
     };
-    const renderer = args.adapter === "exceljs" ? render : renderComparison;
+    const renderer =
+      args.command === "demo" && args.adapter === "exceljs"
+        ? render
+        : renderComparison;
     save("report.html", renderer(report, tail));
     atomicWriteJson(join(dir, "manifest.json"), manifest(dir, args.adapter));
     save("report.json", `${JSON.stringify(report)}\n`); // last: marks completion

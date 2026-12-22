@@ -106,6 +106,10 @@ test("mid-sweep hard stop keeps the same run and progress, locks out concurrent 
   assert.ok(report.shift.elapsedMs >= 4500);
   assert.ok(report.shift.batches > cursor.batches);
   assert.equal(report.shift.remaining, 0);
+  const html = readFileSync(join(dir, "report.html"), "utf8");
+  assert.match(html, /Morning report/);
+  assert.match(html, /ExcelJS audit/);
+  assert.match(html, /No hourly checks were recorded for this shift/);
   const events = readFileSync(join(dir, "events.jsonl"), "utf8")
     .trim()
     .split("\n")
