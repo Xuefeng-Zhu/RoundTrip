@@ -113,3 +113,5 @@ The [PR workflow](../src/pr-gate.mjs) now checks Sonar's PR record against the a
 ## Recorded restart
 
 The [short run in the demo](morning-recovery.jsonl) used a local working tree and synthetic input. Its Sonar result was unchecked. The capture process waited for the pause before verification, sent SIGKILL to its own child and checked the exit signal. The log records the pause and the new process resuming at verify. The saved repair had unchanged contents and modification time. Nine batches of 512 orders yielded 4,608 orders with zero remaining discrepancies. This test is separate from the overnight evidence.
+
+On [PR #3](https://github.com/Xuefeng-Zhu/RoundTrip/pull/3), [the first CI run](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/51105419616) blocked while Sonar had no matching result. The next change gave the same 18 requests a longer window. Sonar returned OK for `a354035` with two S7773 suggestions. The supervisor passed both to Tirion through `build-dawnsonar` and reran acceptance. A prior OK cannot clear a different commit.

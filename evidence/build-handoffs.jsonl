@@ -137,3 +137,14 @@
 {"ts":"2026-12-22T16:13:58.254Z","runId":"build-dawnwait","type":"checkpoint","step":null}
 {"ts":"2026-12-22T16:13:58.255Z","runId":"build-dawnwait","type":"checkpoint","step":null}
 {"ts":"2026-12-22T16:13:58.256Z","runId":"build-dawnwait","type":"completed","step":"syntax"}
+{"ts":"2026-12-22T16:16:35.132Z","runId":"build-dawnsonar","type":"started","step":"scope"}
+{"ts":"2026-12-22T16:16:35.139Z","runId":"build-dawnsonar","type":"checkpoint","step":"scope"}
+{"ts":"2026-12-22T16:16:35.163Z","runId":"build-dawnsonar","type":"checkpoint","step":"tirion"}
+{"ts":"2026-12-22T16:16:35.163Z","runId":"build-dawnsonar","type":"handoff","base":"a354035b3494d5f3275dc8be7ab6f0f4ea633ad4","task":"dawnsonar","plan":"c58f8f01164fd0e1b5d687b5c61e2778fc76e9626abfef9ec1819257525d2978","provider":"fireworks","model":"auto"}
+{"ts":"2026-12-22T16:16:41.669Z","runId":"build-dawnsonar","type":"changed","session":"sess_dc02c9eacd974ced","files":["src/briefing.mjs"],"edits":1}
+{"ts":"2026-12-22T16:16:41.671Z","runId":"build-dawnsonar","type":"checkpoint","step":"syntax"}
+{"ts":"2026-12-22T16:16:41.702Z","runId":"build-dawnsonar","type":"syntax-ok","files":["src/briefing.mjs"]}
+{"ts":"2026-12-22T16:16:41.703Z","runId":"build-dawnsonar","type":"checkpoint","step":null}
+{"ts":"2026-12-22T16:16:41.704Z","runId":"build-dawnsonar","type":"checkpoint","step":null}
+{"ts":"2026-12-22T16:16:41.704Z","runId":"build-dawnsonar","type":"checkpoint","step":null}
+{"ts":"2026-12-22T16:16:41.705Z","runId":"build-dawnsonar","type":"completed","step":"syntax"}

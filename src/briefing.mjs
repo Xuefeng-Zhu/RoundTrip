@@ -53,13 +53,13 @@ const list = (xs) =>
       : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 
 function clock(iso, secs = false) {
-  const d = new Date(typeof iso === "string" && iso ? iso : NaN);
+  const d = new Date(typeof iso === "string" && iso ? iso : Number.NaN);
   if (Number.isNaN(d.getTime())) return null;
   const hm = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
   return secs ? `${hm}:${pad(d.getUTCSeconds())}` : hm;
 }
 function dateText(iso) {
-  const d = new Date(typeof iso === "string" && iso ? iso : NaN);
+  const d = new Date(typeof iso === "string" && iso ? iso : Number.NaN);
   return Number.isNaN(d.getTime())
     ? null
     : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
