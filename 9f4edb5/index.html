@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoundTrip Morning report</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#1c2228;background:white;font:16px/1.48 "Helvetica Neue",Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{max-width:960px;margin:0 auto;padding:30px 36px;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #202327;padding-bottom:10px;color:#515760;font-size:14px}
+header strong{font-size:18px;letter-spacing:-.65px;color:#202327}
+header time{margin-left:auto}
+button{padding:0;border:0;background:none;font:inherit;color:#164ca2;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+h1,h2,p{margin:0}
+h1{margin:26px 0 6px;font-size:36px;line-height:1.12;font-weight:650;letter-spacing:-1.25px}
+p.lead{font:20px/1.42 Georgia,"Times New Roman",serif;max-width:74ch}
+h2{font-size:18px;line-height:1.3;letter-spacing:-.35px;font-weight:650;margin-bottom:4px}
+section{margin-top:24px}
+section p{font-size:15px}
+.decision{padding-left:16px;border-left:3px solid #2453aa;margin:20px 0 28px}
+.decision h2{color:#184894}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.4;margin-top:11px}
+th,td{text-align:left;border-bottom:1px solid #dfe2e5;padding:6px 12px 6px 0;font-weight:400;vertical-align:baseline}
+thead th{font-size:13px;color:#4e555c;border-color:#818990;font-weight:500;white-space:nowrap}
+td:last-child,th:last-child{padding-right:0}
+code,footer{font:13px/1.5 "SFMono-Regular",Menlo,Consolas,monospace}
+mark{background:#ffecac;color:#322405;font-weight:bold}
+td i{font-size:14px;color:#555d66}
+.note{margin-top:8px;color:#49515a;font-size:14px}
+.totals :is(td,th):not(:first-child){text-align:right}
+summary{cursor:pointer;color:#184894;font-size:14px;padding:11px 0 2px}
+ol{margin:4px 0 0;padding-left:20px;font-size:14px}
+li{padding:2px 0}
+footer{margin-top:22px;border-top:1px solid #888f99;padding-top:10px;color:#535b64;font-size:12px;line-height:1.7}
+@media screen and (max-width:840px){
+main{padding:20px}
+header{flex-wrap:wrap;gap:4px 12px}
+header time{margin-left:auto}
+h1{font-size:30px;margin-top:22px}
+p.lead{font-size:18px}
+table,tbody,tr,td,th{display:block}
+thead{display:none}
+tr{border-top:1px solid #aab1b7;padding:7px 0 9px}
+td,th{border:none;padding:2px 0}
+th{font-weight:600}
+td{display:flex;justify-content:space-between;gap:6px;text-align:right}
+td:before{content:attr(data-label);color:#535b64;text-align:left;font-size:13px}
+code{font-size:12px}
+}
+@media screen and (max-width:480px){
+header time{margin:0;width:76%;font-size:13px}
+button{margin-left:auto}
+}
+@media print{
+@page{size:A4;margin:14mm}
+main{padding:0}
+button{display:none}
+h1{font-size:28px;margin-top:18px}
+p.lead{font-size:17px}
+section,.decision{margin:15px 0}
+section p,summary,.note{font-size:13px}
+th,td{font-size:12px;padding:4px 5px 4px 0}
+code,footer{font-size:10.5px}
+thead th{font-size:11px}
+details::details-content{display:block;content-visibility:visible}
+ol{columns:2;font-size:11px}
+li{break-inside:avoid}
+}
+
+
+@media screen and (max-width:480px){header{font-size:13px;justify-content:space-between}header strong{font-size:16px}}
+@media screen and (min-width:841px){.links a:last-child{margin-left:auto}}
+
+.links{display:flex;flex-wrap:wrap;gap:4px 16px;margin:14px 0 0;font-size:13px}
+.links a{color:#164ca2}
+.sample-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px 16px;flex-wrap:wrap}
+.filter{font-size:13px;color:#4e555c;white-space:nowrap}
+.filter select{font:inherit;font-size:13px;padding:4px 6px;border:1px solid #818990;border-radius:3px;background:#fff;color:inherit;max-width:58vw}
+.filter-status{margin:2px 0 0;font-size:12.5px;color:#535b64}
+.filter-status:empty{margin:0}
+.no-results{margin-top:9px;font-size:14px;color:#49515a}
+@media screen{table.sample tr.filtered{display:none}}
+@media screen and (max-width:840px){
+.sample-head{flex-direction:column;align-items:flex-start;gap:4px;margin-bottom:10px}
+.filter select{max-width:100%}
+}
+@media print{
+.links,.filter,.filter-status,.no-results{display:none!important}
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>RoundTrip</strong> Morning report · 9f4edb5 <time>22 December 2026</time><button onclick="window.print()">Print</button></header>
+<nav class="links" aria-label="Run evidence"><a href="https://github.com/Xuefeng-Zhu/RoundTrip">GitHub</a><a href="https://github.com/Xuefeng-Zhu/RoundTrip/tree/9f4edb5dd3ebde3a9914fc3be85e0d8e1e257f85">Source at 9f4edb5</a><a href="report.json">Report JSON</a><a href="events.jsonl.gz" download>Full log (.gz)</a><a href="https://sonarcloud.io/api/qualitygates/project_status?analysisId=8c7d12db-66b1-4ffd-8331-f1fab14287ec">Sonar result</a><a href="morning.pdf">PDF</a><a href="run.json">Run settings</a><a href="https://github.com/Xuefeng-Zhu/RoundTrip/blob/1d40d65f627120b076abdda2c01d087afe3f5ee4/evidence/build.md">How it was built</a></nav>
+<h1>Order export review</h1>
+<p class="lead">All three repaired exports matched the source on 16,381,440 generated orders.</p>
+<section class="decision"><h2>Should “NA” and “NULL” stay in the notes?</h2><p>Pandas treated both as missing. The proposed rule keeps them as written. Please confirm before applying it.</p></section>
+<section>
+<div class="sample-head"><h2>What changed in the 12-row sample</h2><label class="filter">Show <select id="pipeline-filter" disabled><option value="" selected>All pipelines</option><option value="exceljs">ExcelJS</option><option value="json">JavaScript JSON</option><option value="pandas">Pandas</option></select></label></div>
+<p>ExcelJS and JavaScript JSON reduced 12 distinct IDs to 2. Reading IDs as text preserved every digit.</p>
+<p class="note">The highlighted digits show where two different IDs became identical.</p>
+<p class="filter-status" id="filter-status" aria-live="polite"></p>
+<table class="sample" id="sample-rows"><thead><tr><th>Pipeline</th><th>CSV row</th><th>Source</th><th>First export</th><th>After repair</th></tr></thead><tbody><tr data-pipeline="exceljs"><th scope="row">ExcelJS · order_id</th><td data-label="CSV row">2</td><td data-label="Source"><code>1234567890123456<mark>78</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345678</code></td></tr><tr data-pipeline="exceljs"><th scope="row">ExcelJS · order_id</th><td data-label="CSV row">3</td><td data-label="Source"><code>1234567890123456<mark>79</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345679</code></td></tr><tr data-pipeline="json"><th scope="row">JavaScript JSON · order_id</th><td data-label="CSV row">2</td><td data-label="Source"><code>1234567890123456<mark>78</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345678</code></td></tr><tr data-pipeline="pandas"><th scope="row">Pandas · zip</th><td data-label="CSV row">2</td><td data-label="Source"><code>00501</code></td><td data-label="First export"><code>501</code></td><td data-label="After repair"><code>00501</code></td></tr><tr data-pipeline="pandas"><th scope="row">Pandas · note</th><td data-label="CSV row">8</td><td data-label="Source"><code>NA</code></td><td data-label="First export"><em>missing</em></td><td data-label="After repair"><code>NA</code></td></tr><tr data-pipeline="pandas"><th scope="row">Pandas · note</th><td data-label="CSV row">13</td><td data-label="Source"><code>NULL</code></td><td data-label="First export"><em>missing</em></td><td data-label="After repair"><code>NULL</code></td></tr></tbody></table>
+<p class="no-results" id="sample-empty" hidden>No sample rows for this pipeline.</p>
+<p class="note">Reading every column as text broke the amount checks. Keep amounts numeric so totals still work.</p>
+</section>
+<section>
+<h2>Overnight verification</h2>
+<p>Run 08:13:22–14:23:22 UTC · 6h 10m elapsed · 31,995 batches.</p>
+<table class="totals"><thead><tr><th>Pipeline</th><th>Baseline findings</th><th>Lost IDs</th><th>Remaining after repair</th></tr></thead><tbody><tr><th scope="row">ExcelJS</th><td data-label="Baseline findings">44,081,475</td><td data-label="Lost IDs">8,588,357</td><td data-label="Remaining after repair">0</td></tr><tr><th scope="row">JavaScript JSON</th><td data-label="Baseline findings">24,969,797</td><td data-label="Lost IDs">8,588,357</td><td data-label="Remaining after repair">0</td></tr><tr><th scope="row">Pandas</th><td data-label="Baseline findings">17,746,558</td><td data-label="Lost IDs">0</td><td data-label="Remaining after repair">0</td></tr></tbody></table>
+<details><summary>6 of 6 hourly reviews recommended continuing.</summary><ol><li><time datetime="2026-12-22T09:13:23.312Z">09:13:23 UTC</time> · 3,239,936 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T10:13:23.420Z">10:13:23 UTC</time> · 6,155,776 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T11:13:23.751Z">11:13:23 UTC</time> · 8,905,216 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T12:13:23.324Z">12:13:23 UTC</time> · 11,629,568 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T13:13:24.407Z">13:13:24 UTC</time> · 14,063,616 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T14:13:27.124Z">14:13:27 UTC</time> · 16,105,472 orders · <strong>CONTINUE</strong></li></ol></details>
+</section>
+<footer>live Omega + Tirion · synthetic CSV · needs review · INSPECT_POLICY<br>Sonar OK · 9f4edb5dd3eb · 8c7d12db-66b1-4ffd-8331-f1fab14287ec · run-mxyffiu4-dd5a906e</footer>
+</main>
+<script>
+(function () {
+  "use strict";
+  var table = document.querySelector("table.sample");
+  var select = document.getElementById("pipeline-filter");
+  var status = document.getElementById("filter-status");
+  var empty = document.getElementById("sample-empty");
+  if (!table || !select || !status) return;
+  var rows = Array.prototype.slice.call(table.tBodies[0].rows);
+  var sampleNote = document.querySelector(".sample-head + p + p.note");
+  var originalNote = sampleNote ? sampleNote.textContent : "";
+  var names = {};
+  Array.prototype.slice.call(select.options).forEach(function (o) {
+    if (o.value) names[o.value] = o.textContent;
+  });
+  function apply() {
+    var id = select.value;
+    var shown = 0;
+    rows.forEach(function (tr) {
+      var on = !id || tr.getAttribute("data-pipeline") === id;
+      tr.classList.toggle("filtered", !on);
+      if (on) shown++;
+    });
+    if (sampleNote) {
+      sampleNote.textContent = id === "pandas"
+        ? "The ZIP code lost its first two zeros. Both note values became missing."
+        : id === "json"
+          ? "The JSON number lost precision during parsing. The original digits were still in the source."
+          : originalNote;
+    }
+    if (empty) empty.hidden = shown !== 0;
+    if (!id) status.textContent = "";
+    else if (shown)
+      status.textContent =
+        "Showing " + shown + " of " + rows.length + " examples. The totals below cover all pipelines.";
+    else status.textContent = "No " + (names[id] || id) + " rows in this sample.";
+  }
+  select.disabled = false;
+  select.addEventListener("change", apply);
+  apply();
+})();
+</script>
+</body>
+</html>
