@@ -4,7 +4,15 @@ RoundTrip checks whether a transformation silently changes your data. One CSV tr
 
 ## Start here, judges
 
-[December 23 newspaper](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/) · [Independent supplement](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement) · [2:09 demo](https://www.youtube.com/watch?v=8H9BjWDKamg) · [Overnight log](https://github.com/Xuefeng-Zhu/RoundTrip/tree/gh-pages/runs/1d40d65) · [SonarQube](https://sonarcloud.io/dashboard?id=Xuefeng-Zhu_RoundTrip) · [Build handoffs](evidence/sprint.md)
+| What to see | Where to look |
+| --- | --- |
+| English demo, 2:40 | [Watch from the start](https://www.youtube.com/watch?v=4mLEtn92Elo) · [Restart at 0:49](https://www.youtube.com/watch?v=4mLEtn92Elo&t=49s) · [PR #5 replay at 1:08](https://www.youtube.com/watch?v=4mLEtn92Elo&t=68s) |
+| PR #5 repair | [Failed Omega check](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/51256684308/job/158328738454) · [Repair patch](evidence/pr5-repair.patch) · [Receipt](evidence/pr5-repair.json) · [Build handoffs](evidence/sprint.md) |
+| Real unit prices | [Retail receipt](evidence/retail.json) · [Reproduce the study](examples/retail.md) |
+| Earlier issue in the video, `1d40d65` | [December 23 newspaper](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/) · [Independent supplement](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement) · [35,922 events in 6h10](https://github.com/Xuefeng-Zhu/RoundTrip/tree/gh-pages/runs/1d40d65) · [Older paper](https://xuefeng-zhu.github.io/RoundTrip/post/9f4edb5/) |
+| Check it yourself | [Pull the plug with `npm run judge`](#reproduce-on-node-24-macos-or-linux) · [SonarQube Cloud on main](https://sonarcloud.io/dashboard?id=Xuefeng-Zhu_RoundTrip) · [Local PR watch](#watch-an-open-pr) |
+
+**Four real prices became zero.** In 4 of 541,909 rows from [Chen, D. (2015), UCI Online Retail](https://doi.org/10.24432/C5BW33), a candidate JSON export rounded £0.001 per unit to zero with `Number(price.toFixed(2))`. Keeping the source JavaScript number through JSON gave **0 differences** against the parsed values. The study compared quantity and unit price by worksheet row. It did not observe a merchant’s exporter or establish financial loss. The data owner still needs to decide how to handle fractions of a penny. The dataset license is [“CC BY 4.0”](https://creativecommons.org/licenses/by/4.0/), separate from the code license.
 
 **18,377,216 synthetic orders. Zero remaining discrepancies. Export blocked.** On December 23 UTC, the verifier finished all 35,893 batches across three pipelines in 6 hours 10 minutes. The second hourly recommendation conflicted with the measurements. Hours 5 and 6 had no usable review and the final decision was unconfirmed. The [original machine report](evidence/night-1d40d65/report.json) still says blocked.
 
@@ -19,8 +27,8 @@ npm run judge
 ```
 
 1. **Read the paper.** The first command works offline without installing anything. It checks all three logs, rebuilds the December 23 newspaper and its editorial supplement, and verifies the published HTML digest. Open **runs/latest/index.html**. Links to the PDF and older edition point online. Each new shift generates its own plain morning report. The designed edition and post-run review belong to the archived run only.
-2. **Pull the plug.** Once dependencies are installed, the judge command runs locally without Python, credentials or model calls. It kills its own worker with SIGKILL during an ExcelJS sweep and checks the resumed run. The [video at 0:49](https://www.youtube.com/watch?v=8H9BjWDKamg&t=49s) shows a [different short test](evidence/morning-recovery.jsonl) interrupted before verification. Neither kill occurred during the overnight run.
-3. **Separate development from runtime.** Follow the [build handoffs](#how-omega-and-tirion-work-together) from scoped coding through checks and independent review. The judge replay uses offline responses. For a new model-backed run, use the [signed-in CLI setup](#signed-in-tirion-runtime). Omega coordinates the steps; the runtime model cannot edit code or approve an export. A data owner reviews the policy and outputs outside RoundTrip.
+2. **Pull the plug.** Once dependencies are installed, the judge command runs locally without Python, credentials or model calls. It kills its own worker with SIGKILL during an ExcelJS sweep and checks the resumed run. The [video at 0:49](https://www.youtube.com/watch?v=4mLEtn92Elo&t=49s) shows a [different short test](evidence/morning-recovery.jsonl) interrupted before verification. Neither kill occurred during the overnight run.
+3. **Separate development from runtime.** Follow the [build handoffs](#how-omega-and-tirion-work-together) from scoped coding through checks and independent review. The judge replay uses offline responses. For a new model-backed run, use the [signed-in CLI setup](#signed-in-tirion-runtime). Omega coordinates the steps. The runtime model cannot edit code or approve an export. A data owner reviews the policy and outputs outside RoundTrip.
 
 | Start (UTC) | Revision | Shared orders | Hourly checks | Final decision |
 | --- | --- | ---: | --- | --- |
@@ -42,12 +50,31 @@ These are measured findings on synthetic data. A single row can have multiple fi
 
 ## How Omega and Tirion work together
 
-- **Current release.** Run `npm run --silent develop` locally ([workflow](evidence/develop.md)). If the Sonar gate fails, optionally run `npm run --silent develop -- --repair <PR> <files>`. Inspect the patch and rerun all required checks, including Sonar, for every new HEAD.
-- **First gate failure.** On [PR #5](https://github.com/Xuefeng-Zhu/RoundTrip/pull/5) at `79fa99c`, tests passed, but Sonar S4036 flagged Git’s inherited `PATH`, triggering the [Omega block](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/51256684308/job/158328738454) on merge. The local `--repair` command handed the finding to Tirion, which produced a scoped patch using `/usr/bin/git` and a fixed `PATH` ([repair receipt](evidence/pr5-repair.json)). Developers now need `/usr/bin/git` locally. A fresh gate must pass before merge. A [separate live smoke](evidence/tirion-smoke/report.json) with signed-in Tirion checked 2,560 shared synthetic orders and reported zero remaining discrepancies and `CHECK_SONAR` with no gate configured. The video and overnight run predate this workflow; their findings are unchanged.
-- **This sprint.** Omega `runCrew` handed every code change to Tirion Build using signed-in ChatGPT. Kiro CLI (Claude Opus 5.5) only reviewed. See the sanitized [handoffs](evidence/omega-tirion.jsonl), including unsuccessful attempts, and the [patch receipt](evidence/develop-receipt.json) for this README edit. This is a local convention, not a GitHub authorship rule. Earlier contributions, including Kiro’s on PR #4, retain their original attribution.
+- **Local development.** Pass allowed file paths to `npm run --silent develop -- <files>` and supply the task on standard input ([workflow](evidence/develop.md)). For a manual Sonar repair, run `npm run --silent develop -- --repair <PR> <files>`. Inspect the patch and rerun all required checks, including Sonar, for every new HEAD.
+- **First gate failure.** On [PR #5](https://github.com/Xuefeng-Zhu/RoundTrip/pull/5) at `79fa99c`, tests passed, but Sonar S4036 flagged Git’s inherited `PATH`, triggering the [Omega block](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/51256684308/job/158328738454) on merge. An operator manually started `--repair`, not `watch:pr`. Omega handed the finding to Tirion, which produced a scoped patch using `/usr/bin/git` and a fixed `PATH` ([repair receipt](evidence/pr5-repair.json)). All 114 tests passed and the fresh gate returned `OK`.
+- **Runtime smoke test.** A [separate live smoke](evidence/tirion-smoke/report.json) with signed-in Tirion checked 2,560 shared synthetic orders and reported zero remaining discrepancies and `CHECK_SONAR` with no gate configured. The archived overnight run predates the PR workflow. Its findings are unchanged.
+- **PR #5.** Omega `runCrew` handed edits to Tirion Build with signed-in ChatGPT and Workspace-only access. Kiro CLI (Claude Opus 5.5) only reviewed. See the sanitized [handoffs](evidence/omega-tirion.jsonl), including unsuccessful attempts, and the [patch receipt](evidence/develop-receipt.json) for that sprint’s README edit. GitHub does not enforce who wrote the code.
+- **PR #4.** Kiro also contributed code on that earlier PR. See [the original attribution](#evidence-and-scope).
 - **Original build.** A local [Omega workflow](evidence/build.md) handed scoped changes to Tirion running on Fireworks Nexus Auto. Omega recorded the changed files and checked their syntax. The [handoff log](evidence/build-handoffs.jsonl) connects each session to the [Tirion edit record](evidence/tirion-build.json). Independent tests and review followed.
-- **Run.** Runs are offline by default. With `--live`, Fireworks Nexus Auto is the default; `ROUNDTRIP_CREW=tirion` opts into [read-only Tirion with signed-in ChatGPT](#signed-in-tirion-runtime). Omega passes Scout’s diagnosis to Tirion, validates the proposed types, writes the exports and compares them with the original CSV. [Recovery evidence](evidence/adapters.jsonl) shows a separate short run resuming at verification after a process kill.
-- **Review.** On pull requests to main, [CI](.github/workflows/checks.yml) calls the [Omega PR workflow](src/pr-gate.mjs). It checks the public SonarQube Cloud result for the PR number, base and exact head SHA. An error, invalid response or timeout fails the job. A passing result requests human review. This job is read-only. A separate GitHub ruleset on main requires a PR, PR acceptance, the SonarCloud analysis and this Omega check before merge.
+- **Run.** Runs are offline by default. With `--live`, Fireworks Nexus Auto is the default. Setting `ROUNDTRIP_CREW=tirion` opts into [read-only Tirion with signed-in ChatGPT](#signed-in-tirion-runtime). Omega passes Scout’s diagnosis to Tirion, validates the proposed types, writes the exports and compares them with the original CSV. [Recovery evidence](evidence/adapters.jsonl) shows a separate short run resuming at verification after a process kill.
+- **Review.** On pull requests to main, [CI](.github/workflows/checks.yml) calls the [Omega PR workflow](src/pr-gate.mjs). It checks the public SonarQube Cloud result for the PR number, base and exact head SHA. An error, invalid response or timeout fails the job. A passing result requests human review. This read-only gate needs no secrets in CI. It never starts a repair. A separate GitHub ruleset on main requires a PR, PR acceptance, the SonarCloud analysis and this Omega check before merge.
+
+### Watch an open PR
+
+An operator must start [the watcher](src/watch-pr.mjs) locally for each commit. Starting it authorizes one repair attempt for the named scope. It is not a background service or part of a data run.
+
+Use Node 24 on macOS or Linux, `npm ci --ignore-scripts`, `/usr/bin/git` and Tirion CLI on `PATH`. Sign in locally to the `chatgpt` Build profile with access to `gpt-6.3-astra`. The [worker](src/develop-worker.mjs) requires sandbox support. Keep temporary storage outside the checkout. CI environments are rejected.
+
+Run from the clean repository root on a pushed feature branch with `origin` set to `Xuefeng-Zhu/RoundTrip`. The PR must be open and unmerged, from that same repository to `main`. Replace the placeholders with its number and 1–20 distinct [allowed paths](src/develop-source.mjs) covering all unresolved findings. Use fresh output paths outside the checkout.
+
+```sh
+npm run --silent watch:pr -- <number> <file ...> > ../repair.patch 2> ../receipt.json
+```
+
+1. Omega checks the GitHub PR branch and exact head SHA against local HEAD before and after polling public Sonar. It matches the PR number, `main` base and target if present, and full SHA. It polls up to 18 times, 20 seconds apart. Only `OK` exits 0 and requests human review without a patch. Invalid, stale or unavailable results cannot authorize a repair.
+2. On `ERROR`, [the repair step](src/develop.mjs) rechecks the gate before and after validating the unresolved Sonar rules, files and line numbers. It automatically hands the findings to Tirion once in a temporary copy of committed source. Manual and watched repairs share a local claim per PR and SHA under the Git directory’s `roundtrip-repairs`. An optional `ROUNDTRIP_REPAIR_DIR` must name a dedicated, private, owner-controlled absolute directory outside the checkout. A failed worker still consumes the claim.
+3. The watcher checks scope, file and patch hashes and `git apply --check`, then rechecks GitHub and local HEAD before releasing a patch. **Every `ERROR` stays blocked and exits 1**, even when `receipt.json` says validation passed. The receipt records the outcome on stderr. Only a validated proposal goes to stdout. The watcher never executes or applies the patch, edits the checkout, approves or merges.
+4. A reviewer inspects the patch and receipt. The operator applies only approved edits, runs `npm test -- --test-concurrency=2` with the [full test setup](#compare-the-pipelines), then commits and pushes the reviewed diff if tests pass. Start a fresh watch for the new exact SHA. Require all branch checks and PR acceptance before merge.
 
 ## Compare the pipelines
 
@@ -91,6 +118,8 @@ Run `node examples/catalog.mjs` for a product table with SKU strings, booleans, 
 
 ## What runs overnight
 
+A short demo catches known conversions. A sustained run tries fresh combinations of edge cases and tests whether hourly reviews remain available and consistent over time. The December 23 run exposed review failures even while every repaired batch passed. Agents interpret patterns, propose a policy and flag decisions for people. Deterministic checks measure each loss and reject unsafe proposals. No model vote can erase a discrepancy.
+
 1. **Scan** runs the selected pipelines. A separate verifier parses the source CSV and compares each decoded output.
 2. **Scout** diagnoses aggregate symptoms under Omega orchestration. **Tirion** receives the diagnosis and schema requirements in an empty temporary workspace. It proposes a four-field JSON policy. An allowlist rejects extra fields and unsafe mappings.
 3. **Verify** applies the proposed policy to the original source, writes a separate all-text control, decodes each result and checks ID uniqueness, exact text, row counts, cell types and money against source cents.
@@ -99,7 +128,7 @@ Run `node examples/catalog.mjs` for a product table with SKU strings, booleans, 
 
 ### Signed-in Tirion runtime
 
-Both live paths use the Future AGI Omega [AgentWorkflowRunner](src/workflow.mjs). For a Nexus-free run, install Tirion CLI (target version 0.6.0.998) on `PATH` and sign in to the `chatgpt` Build profile. Use a fresh output directory. This example uses the default profile and model explicitly:
+Both live paths use the Future AGI Omega [AgentWorkflowRunner](src/workflow.mjs). For a Nexus-free run, install Tirion CLI (target version 0.6.0.998) on `PATH` and sign in to the `chatgpt` Build profile. Use a fresh output directory. This example uses the default profile and model explicitly.
 
 ```sh
 ROUNDTRIP_CREW=tirion \
@@ -108,9 +137,9 @@ TIRION_BUILD_BASE_MODEL=gpt-6.3-astra \
 node src/cli.mjs shift --adapter json --minutes 0.05 --live --out runs/tirion-smoke
 ```
 
-Without `--live`, responses are deterministic and the run is labeled offline. With this opt-in, Scout, policy, hourly (after each elapsed hour) and final review use separate read-only `tirion --mode ask --build-provider-profile chatgpt --build-base-model gpt-6.3-astra --access manual --prompt-permission-mode fail-on-ask --format result-json --no-memory-auto-save --no-subagents --prompt -` calls in empty private directories. Only schema, aggregate measurements and the short diagnosis are needed, never source rows. This is not a coding session. Sign-in and model access are required; there is no API-key fallback. Leave `ROUNDTRIP_BACKUP_MODEL` unset. The smoke run is too short for hourly review.
+Without `--live`, responses are deterministic and the run is labeled offline. With this opt-in, Scout, policy, hourly (after each elapsed hour) and final review use separate read-only `tirion --mode ask --build-provider-profile chatgpt --build-base-model gpt-6.3-astra --access manual --prompt-permission-mode fail-on-ask --format result-json --no-memory-auto-save --no-subagents --prompt -` calls in empty private directories. Only schema, aggregate measurements and the short diagnosis are needed, never source rows. This is not a coding session. Sign-in and model access are required. There is no API-key fallback. Leave `ROUNDTRIP_BACKUP_MODEL` unset. The smoke run is too short for hourly review.
 
-Repeat the same command to resume. `run.json`, events and the report identify the crew, profile and model; switching them requires a new directory. Check the final verdict, negative control and Sonar status in `report.html`. Even `INSPECT_POLICY` is a request for human review, not permission to export.
+Repeat the same command to resume. `run.json`, events and the report identify the crew, profile and model. Switching them requires a new directory. Check the final verdict, negative control and Sonar status in `report.html`. Even `INSPECT_POLICY` is a request for human review, not permission to export.
 
 ### Default live runtime
 
@@ -160,7 +189,7 @@ ROUNDTRIP_SONAR_PROJECT=Xuefeng-Zhu_RoundTrip node src/cli.mjs demo --out runs/g
 
 - [Recovery log](evidence/recovery.jsonl) and [measured output](evidence/recovery.json) come from a short live run on synthetic data. A SIGKILL after repair was followed by a fresh process. Scan, Scout and repair each started once. The three-second sweep checked 22,528 orders in 44 batches, measured 11,812 lost distinct IDs in the default export and zero repaired discrepancies. The gate was unchecked.
 - [Tirion build record](evidence/tirion-build.json) lists successful patch operations by session from Tirion's JSONL stream. Raw prompts, transcripts, credentials and local paths are omitted. Tirion was the primary coding agent for the original implementation. Kiro CLI (Claude Opus 5.5) handled the retrospective and contributed the subsequent judge command, archive checks and reviewer fallback. Codex coordinated the work, integrated modules, adjusted the checks and report, and performed independent acceptance.
-- These are controlled tests on synthetic orders. No merchant data or upstream changes are involved. A local round trip cannot guarantee how every spreadsheet client will display or edit a workbook.
+- The recovery tests and overnight sweeps use synthetic orders, not merchant data. The separate [retail study](examples/retail.md) uses public data. None of these tests changes upstream records. A local round trip cannot guarantee how every spreadsheet client will display or edit a workbook.
 
 Built for [Night Shift](https://www.wemakedevs.org/hackathons/nightshift). [MIT license](LICENSE).
 

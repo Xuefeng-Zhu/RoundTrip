@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { develop } from "../src/develop.mjs";
@@ -19,19 +19,23 @@ const error = { number: "7", revision, status: "ERROR", decision: "blocked" };
 const worker = { provider: "openai_codex", model: "gpt-6.3-astra", attempted: 1, succeeded: 1 };
 const json = body => ({ ok: true, json: async () => body });
 const sha = value => createHash("sha256").update(value).digest("hex");
-const diff = `diff --git a/${file} b/${file}
-index 3367afd..3e75765 100644
---- a/${file}
-+++ b/${file}
+function lineDiff(path, before, after) {
+  const blob = line => createHash("sha1").update(`blob ${Buffer.byteLength(line) + 1}\0${line}\n`).digest("hex").slice(0, 7);
+  return `diff --git a/${path} b/${path}
+index ${blob(before)}..${blob(after)} 100644
+--- a/${path}
++++ b/${path}
 @@ -1 +1 @@
--old
-+new
+-${before}
++${after}
 `;
+}
+const diff = lineDiff(file, "old", "next");
 
 function patch(value = diff) {
   return { diff: value, receipt: {
     number: "7", revision, gate: "ERROR", outcome: "blocked_new_head_and_gate_required",
-    files: [{ file, before: sha("old\n"), after: sha("new\n"), extra: "private" }],
+    files: [{ file, before: sha("old\n"), after: sha("next\n"), extra: "private" }],
     worker: { ...worker, output: "private" }, patchSha256: sha(value),
   } };
 }
@@ -96,7 +100,7 @@ test("pending then ERROR uses real gate, develop rechecks, claim and non-mutatin
     repair(command, options) {
       f.repairs.push(command);
       return develop(command, { ...options, crew: f.crew, source: f.source, temp: home, runGit: () => home,
-        worker(dir) { builds++; writeFileSync(join(dir, file), "new\n"); return worker; },
+        worker(dir) { builds++; writeFileSync(join(dir, file), "next\n"); return worker; },
       });
     },
     validate: value => checkPatch(value, cwd),
@@ -107,7 +111,7 @@ test("pending then ERROR uses real gate, develop rechecks, claim and non-mutatin
   assert.equal(result.receipt.patchSha256, sha(result.diff));
   assert.equal(result.receipt.gate, "ERROR");
   assert.deepEqual(result.receipt.worker, worker);
-  assert.equal(result.receipt.files[0].after, sha("new\n"));
+  assert.equal(result.receipt.files[0].after, sha("next\n"));
   assert.deepEqual(f.repairs, [["--repair", ...args]]);
   assert.equal(polls, 4);
   assert.deepEqual(waits, [20000]);
@@ -115,6 +119,89 @@ test("pending then ERROR uses real gate, develop rechecks, claim and non-mutatin
   assert.equal(checkPatch(diff.replace("-old", "-wrong"), cwd), false);
   denied(await watchPR(args, deps));
   assert.equal(builds, 1);
+});
+
+test("develop validates two distant hunks and a second script without a final newline", async t => {
+  const f = fixture();
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "roundtrip-watch-test-")));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const cwd = join(home, "checkout");
+  const second = "src/second.js";
+  const middle = Array.from({ length: 12 }, (_, i) => `// line ${i}\n`).join("");
+  const original = `export const a = 1;\n${middle}export const b = 2;\n`;
+  const updated = `export const a = 3;\n${middle}export const b = 4;\n`;
+  const tail = 'throw new Error("private");';
+  const files = new Map([
+    [file, { content: original, mode: "100644" }],
+    [second, { content: "export default 0;", mode: "100644" }],
+  ]);
+  materialize(cwd, files);
+  const project = "Xuefeng-Zhu_RoundTrip";
+  const issues = [file, second].map(path => ({ project, component: `${project}:${path}`, rule: "javascript:S123", line: 1 }));
+  const source = () => files;
+  const result = await watchPR([...args, second], {
+    ...f, crew: undefined, source, validate: value => checkPatch(value, cwd),
+    repair(command, options) {
+      return develop(command, { ...options, source, temp: home, runGit: () => home, request: () => json({ issues }),
+        worker(dir) {
+          writeFileSync(join(dir, file), updated);
+          writeFileSync(join(dir, second), tail);
+          return worker;
+        },
+      });
+    },
+  });
+  assert.equal(result.receipt.validation, "passed");
+  assert.deepEqual(result.receipt.checks, { scripts: 2, json: 0, gitApplyCheck: true });
+  assert.deepEqual(result.receipt.files, [
+    { file, before: sha(original), after: sha(updated) },
+    { file: second, before: sha("export default 0;"), after: sha(tail) },
+  ]);
+  assert.equal(result.diff.match(/^@@ /gm).length, 3);
+  assert.match(result.diff, /No newline at end of file/);
+  assert.doesNotMatch(JSON.stringify(result.receipt), /private/);
+  for (const [path, { content }] of files) assert.equal(readFileSync(join(cwd, path), "utf8"), content);
+});
+
+test("parse-only validation fails closed and journals only a boolean", async t => {
+  for (const [path, after, passed] of [
+    [file, "export const = 1;", false], ["src/example.js", "throw ;", false],
+    ["package.json", '{"private":}', false], ["package.json", '{"private":true}', true],
+    ["README.md", "throw ;", true],
+  ]) {
+    const f = fixture();
+    const before = path === "package.json" ? "{}" : "old";
+    const files = new Map([[path, { content: `${before}\n`, mode: "100644" }]]);
+    const home = mkdtempSync(join(tmpdir(), "roundtrip-watch-test-"));
+    t.after(() => rmSync(home, { recursive: true, force: true }));
+    const cwd = join(home, "checkout");
+    materialize(cwd, files);
+    const candidate = patch(lineDiff(path, before, after));
+    candidate.receipt.files = [{ file: path, before: sha(`${before}\n`), after: sha(`${after}\n`) }];
+    const steps = [];
+    const result = await watchPR(["7", path], {
+      ...f, source: () => files, validate: value => checkPatch(value, cwd),
+      repair(command) { f.repairs.push(command); return candidate; },
+      async crew(input) {
+        const value = await f.crew(input);
+        steps.push({ name: input.steps[0].name, dir: input.dir, value });
+        return value;
+      },
+    });
+    assert.deepEqual(steps.map(step => step.name), ["watch_gate", "watch_validation"]);
+    assert.equal(steps[1].value, passed);
+    for (const step of steps) assert.equal(existsSync(step.dir), false);
+    assert.equal(f.repairs.length, 1);
+    assert.equal(result.receipt.gate, "ERROR");
+    if (passed) {
+      assert.equal(result.diff, candidate.diff);
+      assert.deepEqual(result.receipt.checks, { scripts: 0, json: Number(path === "package.json"), gitApplyCheck: true });
+    } else {
+      denied(result);
+      assert.equal(result.receipt.validation, "failed");
+      assert.equal(result.receipt.checks, undefined);
+    }
+  }
 });
 
 test("invalid arguments, CI, wrong PR or inconsistent gate never delegate", async () => {
@@ -166,7 +253,7 @@ test("reject malformed or unsafe patches, inconsistent receipts and failed valid
   const f = fixture();
   for (const value of ["", "private", diff + "private\n", diff.replaceAll(file, "../outside"),
     diff.replace(`+++ b/${file}`, "+++ b/README.md"), diff.replace("100644", "120000"),
-    diff.replace("+new", "+other"), diff.replace("+new", "+\0")]) {
+    diff.replace("+next", "+other"), diff.replace("+next", "+\0")]) {
     denied(await watchPR(args, { ...f, repair: () => patch(value) }));
   }
   for (const change of [{ number: "8" }, { gate: "OK" }, { outcome: "blocked" }, { files: [] },

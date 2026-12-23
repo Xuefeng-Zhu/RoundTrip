@@ -25,32 +25,37 @@ async function verifyPR({ number, branch, revision }, request) {
   requireValid(pr.head.repo.full_name === repo && pr.head.ref === branch && pr.head.sha === revision);
 }
 
-// Only the read-only poll is replayable. Never journal patch bytes or run a
-// repair inside a retried watch step. develop owns the durable repair claim.
-async function poll({ number, revision }, review, crew) {
-  const dir = mkdtempSync(join(tmpdir(), "roundtrip-watch-"));
+// Only read-only steps are replayable. develop owns the durable repair claim.
+async function watchStep(crew, name, run) {
   const runId = randomUUID();
-  let gate;
+  const dir = mkdtempSync(join(tmpdir(), "roundtrip-watch-"));
   let pending;
   try {
-    const result = await crew({ dir, runId, steps: [{
-      name: "watch_gate",
-      async run(previous) {
+    return await crew({ dir, runId, steps: [{
+      name,
+      run(previous) {
         requireValid(previous.runId === runId);
-        pending ??= Promise.resolve().then(() => review({ number, revision, attempts: 18 }));
-        const answer = await pending;
-        requireValid(answer.number === number && answer.revision === revision);
-        const ok = answer.status === "OK" && answer.decision === "needs_review";
-        requireValid(ok || (answer.status === "ERROR" && answer.decision === "blocked"));
-        gate = answer.status;
-        return { gate, number, revision };
+        pending ??= Promise.resolve().then(run);
+        return pending;
       },
     }] });
-    requireValid(gate && result.gate === gate && result.number === number && result.revision === revision);
-    return gate;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+async function poll({ number, revision }, review, crew) {
+  let gate;
+  const result = await watchStep(crew, "watch_gate", async () => {
+    const answer = await review({ number, revision, attempts: 18 });
+    requireValid(answer.number === number && answer.revision === revision);
+    const ok = answer.status === "OK" && answer.decision === "needs_review";
+    requireValid(ok || (answer.status === "ERROR" && answer.decision === "blocked"));
+    gate = answer.status;
+    return { gate, number, revision };
+  });
+  requireValid(gate && result.gate === gate && result.number === number && result.revision === revision);
+  return gate;
 }
 
 export function checkPatch(diff, cwd = process.cwd()) {
@@ -87,7 +92,20 @@ function changedContent(lines, original) {
   return output.join("") + source.slice(cursor).join("");
 }
 
-function verifyFiles(diff, files, scope, source) {
+function checkSyntax(file, content, checks) {
+  if (file === "package.json") {
+    JSON.parse(content);
+    checks.json++;
+  } else if (/\.m?js$/.test(file)) {
+    const result = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+      input: content, timeout: 15000, killSignal: "SIGKILL", env: {}, stdio: ["pipe", "ignore", "ignore"],
+    });
+    requireValid(!result.error && !result.signal && result.status === 0);
+    checks.scripts++;
+  }
+}
+
+function verifyFiles(diff, files, scope, source, checks) {
   requireValid(Array.isArray(files) && files.length > 0 && files.length <= scope.length);
   const hashes = new Map();
   for (const { file, before, after } of files) {
@@ -110,6 +128,7 @@ function verifyFiles(diff, files, scope, source) {
     requireValid(lines.pop() === `--- a/${file}` && lines.pop() === `+++ b/${file}`);
     const content = changedContent(lines, source.get(file).content);
     requireValid(content.trim() && digest(content) === hashes.get(file).after);
+    checkSyntax(file, content, checks);
   }
   for (const { file, before, after } of hashes.values()) requireValid(seen.has(file) === (before !== after));
   return [...hashes.values()];
@@ -121,7 +140,7 @@ function workerReport({ provider, model, attempted, succeeded }) {
   return { provider, model, attempted, succeeded };
 }
 
-function verifyRepair({ receipt: repair, diff }, receipt, scope, source) {
+function verifyRepair({ receipt: repair, diff }, receipt, scope, source, checks) {
   requireValid(repair.number === receipt.number && repair.revision === receipt.revision);
   requireValid(repair.outcome === blocked && repair.gate === "ERROR" && repair.phase === undefined);
   receipt.phase = "validation";
@@ -129,8 +148,28 @@ function verifyRepair({ receipt: repair, diff }, receipt, scope, source) {
   receipt.worker = workerReport(repair.worker);
   requireValid(typeof diff === "string" && diff.length > 0 && diff.length <= 8 * 1024 * 1024);
   requireValid(text(Buffer.from(diff), 8 * 1024 * 1024) === diff && repair.patchSha256 === digest(diff));
-  receipt.files = verifyFiles(diff, repair.files, scope, source(receipt.revision, scope));
+  receipt.files = verifyFiles(diff, repair.files, scope, source(receipt.revision, scope), checks);
   receipt.patchSha256 = repair.patchSha256;
+  return diff;
+}
+
+async function validateRepair(result, receipt, scope, { source, validate, crew }) {
+  const checks = { scripts: 0, json: 0 };
+  let diff;
+  const passed = await watchStep(crew, "watch_validation", async () => {
+    // Keep patch bytes and parser diagnostics out of Omega's journal.
+    try {
+      const candidate = verifyRepair(result, receipt, scope, source, checks);
+      requireValid(await validate(candidate) === true);
+      diff = candidate;
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  requireValid(passed === true && diff);
+  receipt.checks = { ...checks, gitApplyCheck: true };
+  receipt.validation = "passed";
   return diff;
 }
 
@@ -169,9 +208,7 @@ export async function watchPR(args, {
     receipt.phase = "repair";
     const result = await repair(command, { env, head: pinned, request, review: gate });
     pinned();
-    const diff = verifyRepair(result, receipt, scope, source);
-    requireValid(await validate(diff) === true);
-    receipt.validation = "passed";
+    const diff = await validateRepair(result, receipt, scope, { source, validate, crew });
     await fresh();
     return { receipt: { ...receipt, phase: "complete", outcome: blocked }, diff };
   } catch {
