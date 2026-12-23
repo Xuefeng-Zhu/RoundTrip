@@ -25,9 +25,9 @@ export function text(bytes, max = 512 * 1024) {
 }
 
 export function git(args, cwd = process.cwd(), expected = 0) {
-  const result = spawnSync("git", ["--no-replace-objects", ...args], {
+  const result = spawnSync("/usr/bin/git", ["--no-replace-objects", ...args], {
     cwd, timeout: 15000, maxBuffer: 8 * 1024 * 1024,
-    env: { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
+    env: { PATH: "/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", GIT_ALLOW_PROTOCOL: "" },
   });
   requireValid(!result.error && result.status === expected && isUtf8(result.stdout));
