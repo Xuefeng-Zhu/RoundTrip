@@ -193,13 +193,13 @@ export function buildSteps({
   revision,
   adapters = [excelAdapter],
   backup = null,
+  crew = null,
 }) {
   if (
     !adapters.length ||
     new Set(adapters.map((a) => a.id)).size !== adapters.length
   )
     throw new Error("Expected unique adapters");
-  let crew = null;
   const multiple = adapters.length > 1;
 
   const getCrew = () => {
@@ -240,7 +240,7 @@ export function buildSteps({
       name: "repair",
       run: async (previous) => {
         const proposed = live
-          ? await requestRepair({
+          ? await (crew?.repair ?? requestRepair)({
               schema:
                 "Order numbers and postal codes must retain all digits, notes must not be coerced, monetary amounts must support SUM",
               diagnosis: previous.diagnosis,
@@ -303,6 +303,7 @@ export function buildSteps({
           : decideReview(summary);
         const result = {
           ...decision,
+          ...(live && crew?.runtime ? { runtime: crew.runtime } : {}),
           shift: previous.shift,
           pipelines,
           policy: previous.policy,

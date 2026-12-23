@@ -32,6 +32,13 @@ const labels = new Map([
 
 export const reviewLabel = (reason) => labels.get(reason);
 
+export function runtimeLabel(report, fallback) {
+  const runtime = report.runtime;
+  return report.mode === "live" && runtime?.crew === "tirion"
+    ? `live Omega + Tirion CLI · ${runtime.providerProfile} · ${runtime.model}`
+    : fallback;
+}
+
 const retryable = new Set([
   "rate-limited",
   "timeout",

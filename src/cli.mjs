@@ -25,7 +25,7 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { createBackupReviewer, createCrew } from "./agents.mjs";
+import { createBackupReviewer, createCrew, createTirionCrew } from "./agents.mjs";
 import { reviewTrail } from "./review.mjs";
 import { corpus } from "./corpus.mjs";
 import { runCrew } from "./workflow.mjs";
@@ -294,6 +294,7 @@ const configOf = (args) => ({
   revision: args.revision,
   input: args.input ?? null,
   live: args.live,
+  ...(args.runtime ? { runtime: args.runtime } : {}),
   ...(args.backupModel ? { backupModel: args.backupModel } : {}),
   minutes: args.command === "shift" ? args.minutes : null,
 });
@@ -420,6 +421,8 @@ function complete(dir, args, csv) {
     !report ||
     prior.runId !== report.runId ||
     report.status !== "complete" ||
+    report.mode !== (args.live ? "live" : "offline") ||
+    JSON.stringify(report.runtime) !== JSON.stringify(args.runtime) ||
     prior.runId !== completed?.runId ||
     Object.keys(completed.value).some(
       (k) => JSON.stringify(completed.value[k]) !== JSON.stringify(report[k]),
@@ -433,7 +436,10 @@ function complete(dir, args, csv) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   // Fail fast on a misconfigured opt-in backup before any work or credits.
-  const backup = args.live ? createBackupReviewer() : null;
+  const crew = args.live ? createTirionCrew() : null;
+  // Nexus and offline runs omit runtime in both checkpoints and reports.
+  args.runtime = crew?.runtime;
+  const backup = args.live && !args.runtime ? createBackupReviewer() : null;
   if (backup) args.backupModel = backup.model;
   const adapters = selectAdapters(args.adapter);
   const dir = args.out;
@@ -457,8 +463,11 @@ async function main() {
     if (!existsSync(join(dir, "original.csv"))) save("original.csv", csv);
 
     const writeEvent = makeLog(dir);
-    const log = (event) => writeEvent({ ...event, runId: state.runId });
+    const provenance = args.runtime ? { runtime: args.runtime } : {};
+    const log = (event) =>
+      writeEvent({ ...event, runId: state.runId, ...provenance });
     const base = buildSteps({
+      crew,
       adapters,
       csv,
       live: args.live,
@@ -468,7 +477,7 @@ async function main() {
       backup,
     });
     const hourlyReview = args.live
-      ? (summary) => createCrew().review(summary)
+      ? (summary) => (crew ?? createCrew()).review(summary)
       : null;
     const steps =
       args.command === "shift"
@@ -500,6 +509,8 @@ async function main() {
       onEvent: log,
     });
 
+    if (JSON.stringify(result?.runtime) !== JSON.stringify(args.runtime))
+      throw new Error("Crew output does not match the run configuration");
     const { tail, hourlyReviews } = await scanEvents(dir);
     const report = {
       ...result,

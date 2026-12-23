@@ -20,6 +20,7 @@ npm run judge
 
 1. **Read the paper.** The first command works offline without installing anything. It checks all three logs, rebuilds the December 23 newspaper and its editorial supplement, and verifies the published HTML digest. Open **runs/latest/index.html**. Links to the PDF and older edition point online. Each new shift generates its own plain morning report. The designed edition and post-run review belong to the archived run only.
 2. **Pull the plug.** Once dependencies are installed, the judge command runs locally without Python, credentials or model calls. It kills its own worker with SIGKILL during an ExcelJS sweep and checks the resumed run. The [video at 0:49](https://www.youtube.com/watch?v=8H9BjWDKamg&t=49s) shows a [different short test](evidence/morning-recovery.jsonl) interrupted before verification. Neither kill occurred during the overnight run.
+3. **Separate development from runtime.** Follow the [build handoffs](#how-omega-and-tirion-work-together) from scoped coding through checks and independent review. The judge replay uses offline responses. For a new model-backed run, use the [signed-in CLI setup](#signed-in-tirion-runtime). Omega coordinates the steps; the runtime model cannot edit code or approve an export. A data owner reviews the policy and outputs outside RoundTrip.
 
 | Start (UTC) | Revision | Shared orders | Hourly checks | Final decision |
 | --- | --- | ---: | --- | --- |
@@ -41,8 +42,11 @@ These are measured findings on synthetic data. A single row can have multiple fi
 
 ## How Omega and Tirion work together
 
-- **Build.** A local [Omega workflow](evidence/build.md) handed scoped changes to Tirion running on Fireworks Nexus Auto. Omega recorded the changed files and checked their syntax. The [handoff log](evidence/build-handoffs.jsonl) connects each session to the [Tirion edit record](evidence/tirion-build.json). Independent tests and review followed.
-- **Run.** Omega passes Scout’s diagnosis to Tirion, validates the proposed types, writes the exports and compares them with the original CSV. [Recovery evidence](evidence/adapters.jsonl) shows a separate short run resuming at verification after a process kill.
+- **Current release.** Run `npm run --silent develop` locally ([workflow](evidence/develop.md)). If the Sonar gate fails, optionally run `npm run --silent develop -- --repair <PR> <files>`. Inspect the patch and rerun all required checks, including Sonar, for every new HEAD.
+- **First gate failure.** On [PR #5](https://github.com/Xuefeng-Zhu/RoundTrip/pull/5) at `79fa99c`, tests passed, but Sonar S4036 flagged Git’s inherited `PATH`, triggering the [Omega block](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/51256684308/job/158328738454) on merge. The local `--repair` command handed the finding to Tirion, which produced a scoped patch using `/usr/bin/git` and a fixed `PATH` ([repair receipt](evidence/pr5-repair.json)). Developers now need `/usr/bin/git` locally. A fresh gate must pass before merge. A [separate live smoke](evidence/tirion-smoke/report.json) with signed-in Tirion checked 2,560 shared synthetic orders and reported zero remaining discrepancies and `CHECK_SONAR` with no gate configured. The video and overnight run predate this workflow; their findings are unchanged.
+- **This sprint.** Omega `runCrew` handed every code change to Tirion Build using signed-in ChatGPT. Kiro CLI (Claude Opus 5.5) only reviewed. See the sanitized [handoffs](evidence/omega-tirion.jsonl), including unsuccessful attempts, and the [patch receipt](evidence/develop-receipt.json) for this README edit. This is a local convention, not a GitHub authorship rule. Earlier contributions, including Kiro’s on PR #4, retain their original attribution.
+- **Original build.** A local [Omega workflow](evidence/build.md) handed scoped changes to Tirion running on Fireworks Nexus Auto. Omega recorded the changed files and checked their syntax. The [handoff log](evidence/build-handoffs.jsonl) connects each session to the [Tirion edit record](evidence/tirion-build.json). Independent tests and review followed.
+- **Run.** Runs are offline by default. With `--live`, Fireworks Nexus Auto is the default; `ROUNDTRIP_CREW=tirion` opts into [read-only Tirion with signed-in ChatGPT](#signed-in-tirion-runtime). Omega passes Scout’s diagnosis to Tirion, validates the proposed types, writes the exports and compares them with the original CSV. [Recovery evidence](evidence/adapters.jsonl) shows a separate short run resuming at verification after a process kill.
 - **Review.** On pull requests to main, [CI](.github/workflows/checks.yml) calls the [Omega PR workflow](src/pr-gate.mjs). It checks the public SonarQube Cloud result for the PR number, base and exact head SHA. An error, invalid response or timeout fails the job. A passing result requests human review. This job is read-only. A separate GitHub ruleset on main requires a PR, PR acceptance, the SonarCloud analysis and this Omega check before merge.
 
 ## Compare the pipelines
@@ -88,12 +92,29 @@ Run `node examples/catalog.mjs` for a product table with SKU strings, booleans, 
 ## What runs overnight
 
 1. **Scan** runs the selected pipelines. A separate verifier parses the source CSV and compares each decoded output.
-2. **Scout** uses an Omega agent to diagnose the aggregate symptoms. **Tirion** receives the diagnosis and schema requirements in an empty temporary workspace. It proposes a four-field JSON policy. An allowlist rejects extra fields and unsafe mappings.
+2. **Scout** diagnoses aggregate symptoms under Omega orchestration. **Tirion** receives the diagnosis and schema requirements in an empty temporary workspace. It proposes a four-field JSON policy. An allowlist rejects extra fields and unsafe mappings.
 3. **Verify** applies the proposed policy to the original source, writes a separate all-text control, decodes each result and checks ID uniqueness, exact text, row counts, cell types and money against source cents.
 4. **Sweep** generates 512 fresh synthetic orders per seed and tests baseline and repaired exports. Cases include 16–20 digit identifiers, refunds, upper-bound amounts, padded ZIPs, multiline text, whitespace and Unicode. Each batch advances one durable cursor after every selected pipeline finishes. Orders are counted once per batch. ID losses are summed across pipelines and broken out in the report. A repaired discrepancy halts the sweep. The hourly reviewer sees aggregate counts only. It can request investigation or recommend continuing. A missing, malformed or contradictory response is recorded as UNCONFIRMED with a reason. Raw model responses and errors stay out of the hourly log. These checks are advisory. The measured repair checks stop the sweep on a discrepancy.
 5. **Reviewer** chooses a follow-up action after the sweep. The program checks it against the measured facts. A mismatch at final review, unavailable final reviewer, failed data check or failed configured gate blocks the result. A clean run still needs human approval. RoundTrip never merges code or overwrites the source.
 
-[Workflow](src/workflow.mjs) uses the Future AGI Omega AgentWorkflowRunner. [Live agents](src/agents.mjs) use Fireworks Nexus Auto as the model provider. Install and configure Tirion for the Fireworks profile and provide `FIREWORKS_API_KEY` via the process environment. With an authenticated Nexus CLI, run the following in a private shell with tracing off.
+### Signed-in Tirion runtime
+
+Both live paths use the Future AGI Omega [AgentWorkflowRunner](src/workflow.mjs). For a Nexus-free run, install Tirion CLI (target version 0.6.0.998) on `PATH` and sign in to the `chatgpt` Build profile. Use a fresh output directory. This example uses the default profile and model explicitly:
+
+```sh
+ROUNDTRIP_CREW=tirion \
+TIRION_BUILD_PROVIDER_PROFILE=chatgpt \
+TIRION_BUILD_BASE_MODEL=gpt-6.3-astra \
+node src/cli.mjs shift --adapter json --minutes 0.05 --live --out runs/tirion-smoke
+```
+
+Without `--live`, responses are deterministic and the run is labeled offline. With this opt-in, Scout, policy, hourly (after each elapsed hour) and final review use separate read-only `tirion --mode ask --build-provider-profile chatgpt --build-base-model gpt-6.3-astra --access manual --prompt-permission-mode fail-on-ask --format result-json --no-memory-auto-save --no-subagents --prompt -` calls in empty private directories. Only schema, aggregate measurements and the short diagnosis are needed, never source rows. This is not a coding session. Sign-in and model access are required; there is no API-key fallback. Leave `ROUNDTRIP_BACKUP_MODEL` unset. The smoke run is too short for hourly review.
+
+Repeat the same command to resume. `run.json`, events and the report identify the crew, profile and model; switching them requires a new directory. Check the final verdict, negative control and Sonar status in `report.html`. Even `INSPECT_POLICY` is a request for human review, not permission to export.
+
+### Default live runtime
+
+With `ROUNDTRIP_CREW` unset, [live agents](src/agents.mjs) use Fireworks Nexus Auto as the model provider. Install and configure Tirion for the Fireworks profile and provide `FIREWORKS_API_KEY` via the process environment. With an authenticated Nexus CLI, run the following in a private shell with tracing off.
 
 ```sh
 export FIREWORKS_API_KEY="$(nexus key export)"
@@ -155,7 +176,7 @@ node examples/recheck-1d40d65.mjs report.json
 
 After Nexus access is restored, adding `--live` spends inference credits and prints a **separate retrospective** for hours 5 and 6 and the ambiguous final review. The command checks the published file digest before sending aggregate summaries, uses the Sonar status recorded during the run, and skips hour 2 because its answer conflicted with the measurements. It never updates the original log, publication or blocked verdict.
 
-### Optional backup for future live reviews
+### Optional backup for future Nexus reviews
 
 Leave `ROUNDTRIP_BACKUP_MODEL` unset to keep the single-provider path. To opt in, export a supported OpenAI Chat Completions model ID in `ROUNDTRIP_BACKUP_MODEL` and supply `OPENAI_API_KEY` privately before a new live shift. [Example settings](.env.example) are for reference. RoundTrip reads the shell environment. The model ID is recorded to prevent changing reviewers mid-run.
 

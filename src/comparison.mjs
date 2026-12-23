@@ -1,6 +1,8 @@
 // Compact offline single-file comparison report for RoundTrip pipeline adapters.
 // renderComparison(report, events) -> standalone HTML string (inline CSS/JS, no remote assets).
 
+import { runtimeLabel } from "./review.mjs";
+
 const ESC = {
   "&": "&amp;",
   "<": "&lt;",
@@ -656,7 +658,7 @@ export function renderComparison(report, events) {
   const pipelines = arr(r.pipelines);
   const selected = pipelines[0] || null;
   const runId = plain(r.runId);
-  const mode = plain(r.mode);
+  const mode = runtimeLabel(r, plain(r.mode));
   const gateStatus = plain(
     r.gate?.status ?? (typeof r.gate === "string" ? r.gate : "UNCHECKED"),
   );

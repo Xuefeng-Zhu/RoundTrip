@@ -82,6 +82,8 @@ const configError = (message) =>
 export function createBackupReviewer(env = process.env, overrides = {}) {
   const model = env?.ROUNDTRIP_BACKUP_MODEL;
   if (model === undefined || model === "") return null;
+  if (env.ROUNDTRIP_CREW === "tirion")
+    throw configError("Tirion crew does not support a backup reviewer");
   if (!isBackupModel(model))
     throw configError("ROUNDTRIP_BACKUP_MODEL must be an OpenAI model id");
   const apiKey = env.OPENAI_API_KEY;
@@ -109,7 +111,53 @@ export function createBackupReviewer(env = process.env, overrides = {}) {
   return { model, ask: reviewWith(askAgent(app)) };
 }
 
+// Resolve defaults before the run is created. Only public identifiers belong
+// in the resume key, never the CLI environment or its sign-in state.
+export function tirionRuntime(env = process.env) {
+  const crew = env.ROUNDTRIP_CREW || "nexus";
+  if (crew === "nexus") return null;
+  if (crew !== "tirion") throw new Error("Unknown ROUNDTRIP_CREW");
+  if (env.ROUNDTRIP_BACKUP_MODEL)
+    throw new Error("Tirion crew does not support a backup reviewer");
+  const providerProfile = env.TIRION_BUILD_PROVIDER_PROFILE ?? "chatgpt";
+  const model = env.TIRION_BUILD_BASE_MODEL ?? "gpt-6.3-astra";
+  if (
+    providerProfile !== "chatgpt" ||
+    typeof model !== "string" ||
+    !/^gpt-[0-9][a-z0-9.-]{0,58}$/.test(model)
+  )
+    throw new Error("Expected the chatgpt Build profile and an explicit GPT model");
+  return Object.freeze({ crew, providerProfile, model });
+}
+
+export function createTirionCrew(env = process.env, { bin } = {}) {
+  const runtime = tirionRuntime(env);
+  if (!runtime) return null;
+  const options = { runtime, bin };
+  const ask = (instructions, summary, limit) =>
+    requestText(`${instructions}\n${JSON.stringify(summary)}`, options, limit);
+  return {
+    runtime,
+    async diagnose(summary) {
+      const text = await ask(
+        `${SCOUT} Under 300 characters, plain text only.`,
+        summary,
+        299,
+      );
+      if (/[\r\n]/.test(text)) throw new Error("Invalid Scout response");
+      return text;
+    },
+    repair: (summary) => requestRepair(summary, options),
+    review: (summary) =>
+      summary?.phase === "hourly"
+        ? ask(HOURLY_REVIEWER, hourlySummary(summary), 32)
+        : ask(REVIEWER, summary, 32),
+  };
+}
+
 export function createCrew(env = process.env, overrides = {}) {
+  const tirion = createTirionCrew(env, overrides);
+  if (tirion) return tirion;
   const apiKey = env?.FIREWORKS_API_KEY;
   if (typeof apiKey !== "string" || !apiKey.trim())
     throw Object.assign(new Error("FIREWORKS_API_KEY is required"), {
@@ -219,8 +267,27 @@ async function repairCwd(cwd) {
     throw new Error("Repair cwd must be empty");
   return { dir, owned: false };
 }
-function runTirion(bin, cwd, prompt) {
-  const args = [
+function runTirion(bin, cwd, prompt, runtime) {
+  // Let the signed-in CLI locate its own profile, without inheriting API keys.
+  const env = runtime ? {} : process.env;
+  const args = [];
+  if (runtime) {
+    const allowed = [
+      "HOME", "TIRION_HOME", "PATH", "USER", "LANG", "TMPDIR",
+      "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
+    ];
+    for (const key of allowed) if (process.env[key]) env[key] = process.env[key];
+    args.push(
+      "--ephemeral",
+      "--deny-tool", "*",
+      "--build-provider-profile", runtime.providerProfile,
+      "--build-base-model", runtime.model,
+    );
+    prompt =
+      "Read-only. Use only this prompt. No tools, files, memory, subagents or export approval.\n" +
+      prompt;
+  }
+  args.push(
     "--mode",
     "ask",
     "--access",
@@ -233,7 +300,7 @@ function runTirion(bin, cwd, prompt) {
     "--no-memory-auto-save",
     "--prompt",
     "-",
-  ];
+  );
   return new Promise((resolve, reject) => {
     let child;
     try {
@@ -241,7 +308,7 @@ function runTirion(bin, cwd, prompt) {
         cwd,
         shell: false,
         stdio: ["pipe", "pipe", "pipe"],
-        env: process.env,
+        env,
       });
     } catch {
       reject(new Error("Unable to start Tirion"));
@@ -282,20 +349,41 @@ function runTirion(bin, cwd, prompt) {
     child.stdin.end(prompt);
   });
 }
-export async function requestRepair(summary, { cwd, bin = "tirion" } = {}) {
+async function requestText(prompt, { cwd, bin = "tirion", runtime }, limit) {
   const { dir, owned } = await repairCwd(cwd);
   try {
-    const stdout = await runTirion(bin, dir, repairPrompt(summary));
+    const stdout = await runTirion(bin, dir, prompt, runtime);
     let envelope;
     try {
       envelope = JSON.parse(stdout);
     } catch {
       throw new Error("Invalid Tirion result envelope");
     }
-    if (typeof envelope?.final_text !== "string")
-      throw new Error("Missing final_text");
-    return parsePolicy(envelope.final_text);
+    if (runtime && (
+      envelope?.provider !== "openai_codex" ||
+      envelope.configured_model !== runtime.model ||
+      envelope.effective_model !== runtime.model ||
+      envelope.exit_code !== 0 ||
+      envelope.outcome?.status !== "completed"
+    ))
+      throw new Error("Invalid Tirion runtime result");
+    const text = envelope?.final_text;
+    if (
+      envelope?.error || envelope?.success === false || envelope?.ok === false ||
+      envelope?.is_error || /fail|error|abort|cancel|refus/i.test(envelope?.status)
+    )
+      throw new Error("Tirion failed");
+    if (typeof text !== "string" || !text.trim())
+      throw Object.assign(new Error("Missing final_text"), { code: "EMPTY_RESPONSE" });
+    if (text.length > limit) throw new Error("Tirion response too long");
+    return text.trim();
   } finally {
     if (owned) await rm(dir, { recursive: true, force: true });
   }
+}
+
+export async function requestRepair(summary, { runtime = tirionRuntime(), cwd, bin } = {}) {
+  const limit = runtime ? 512 : MAX_OUTPUT;
+  const text = await requestText(repairPrompt(summary), { runtime, cwd, bin }, limit);
+  return parsePolicy(text);
 }
