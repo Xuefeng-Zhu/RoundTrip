@@ -75,7 +75,7 @@ function dispatches() {
     <p><a href="${repo}/pull/5">PR #5</a> · <a href="${repo}/actions/runs/51256684308/job/158328738454">Job log</a> · <a href="${repo}/blob/main/evidence/pr5-repair.json">Repair receipt</a></p></div>
     <div><h3>What changed since</h3><p>An operator can now launch <code>watch:pr</code>. On ERROR the watcher can dispatch a repair automatically. It never auto-merges.</p></div></div></article>
     <aside><div class="strap">From the archive <span>Earlier issue · 1d40d65</span></div>
-    <p>The video follows the earlier run, not this shift. <a href="https://www.youtube.com/watch?v=4mLEtn92Elo&amp;t=68s">At 1:08 it shows PR #5</a>. Kiro Opus 5.5 made three retrospective decisions, returning CONTINUE for hours 5 and 6 and INSPECT_POLICY on final review. Hour 2 remained disputed. The earlier run stayed blocked after 18,377,216 orders. <a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement">Read the supplement</a></p></aside>`;
+    <p>The video follows the earlier run, not this shift. <a href="https://www.youtube.com/watch?v=4mLEtn92Elo&amp;t=68s">At 1:08 it shows PR #5</a>. Claude Opus 5.5 via Kiro CLI made three retrospective decisions: CONTINUE for hour 5, CONTINUE for hour 6 and INSPECT_POLICY on final review. Hour 2 remained disputed. The export from the original run of 18,377,216 orders stayed on hold. <a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement">Read the supplement</a></p></aside>`;
 }
 
 export function renderFollow(report, retail, { preview = false } = {}) {

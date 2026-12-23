@@ -55,8 +55,8 @@ test("the video and three retrospective decisions belong to the earlier run", ()
   const html = renderFollow(report, retail);
   assert.match(html, /video follows the earlier run/);
   assert.match(html, /&amp;t=68s">At 1:08 it shows PR #5/);
-  assert.match(html, /Kiro Opus 5\.5 made three retrospective decisions, returning CONTINUE for hours 5 and 6 and INSPECT_POLICY on final review/);
-  assert.match(html, /Hour 2 remained disputed\. The earlier run stayed blocked/);
+  assert.match(html, /Claude Opus 5\.5 via Kiro CLI made three retrospective decisions: CONTINUE for hour 5, CONTINUE for hour 6 and INSPECT_POLICY on final review/);
+  assert.match(html, /Hour 2 remained disputed\. The export from the original run of 18,377,216 orders stayed on hold/);
 });
 
 test("an empty review log needs a clearly marked preview", () => {

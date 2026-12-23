@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { lstatSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { git } from "../src/develop-source.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -168,7 +169,7 @@ export async function inspect(args = [], { read = git, spawn = spawnSync, log = 
   return receipt;
 }
 
-if (import.meta.main) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const receipt = await inspect(process.argv.slice(2));
   console.log(JSON.stringify(receipt, null, 2));
   if (receipt.status !== "passed") process.exitCode = 1;

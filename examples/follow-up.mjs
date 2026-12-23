@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { REVIEW_REASONS } from "../src/review.mjs";
 import { FOLLOW_FILES, verifyBundle } from "./verify-night.mjs";
 
@@ -124,4 +125,4 @@ async function main() {
   console.log("Open runs/follow-up/index.html");
 }
 
-if (import.meta.main) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { git, sourcePath } from "../src/develop-source.mjs";
 
 const base = "50d7d46d5babba192e2c2a268cc12f893dbb9eec";
@@ -179,7 +180,7 @@ export function audit(args = [], runGit = git) {
   return totals;
 }
 
-if (import.meta.main) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     console.log(JSON.stringify(audit(process.argv.slice(2))));
     console.log("Historical content consistency only. Unsigned receipts do not prove authorship, worker execution or patch serialization.");
