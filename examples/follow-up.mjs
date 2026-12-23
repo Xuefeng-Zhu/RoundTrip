@@ -33,7 +33,8 @@ const REASONS = new Set(Object.values(REVIEW_REASONS));
 
 function exactKeys(value, keys) {
   assert(value && typeof value === "object" && !Array.isArray(value));
-  assert.deepEqual(Object.keys(value).sort(), [...keys].sort());
+  const compareKeys = (a, b) => Number(a > b) - Number(a < b);
+  assert.deepEqual(Object.keys(value).sort(compareKeys), [...keys].sort(compareKeys));
 }
 
 function validateHours(actions, reasons) {
