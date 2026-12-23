@@ -46,12 +46,18 @@ const FORBIDDEN_EVENT_TYPES = new Set([
   "failed",
   "error",
 ]);
+const NO_REASON = "none";
+const ORIGINAL_DECISION = Object.freeze({
+  verdict: "needs_review",
+  reviewerAction: "INSPECT_POLICY",
+});
 const BUNDLES = [
   {
     dir: "night-79fda4e",
-    label: "historical",
-    hourlyAction: ACTIONS.UNCONFIRMED,
+    label: "79fda4e",
+    hourlyActions: Array(HOURS).fill(ACTIONS.UNCONFIRMED),
     hasHourlyReport: false,
+    ...ORIGINAL_DECISION,
     digests: {
       "run.json":
         "625e1aa0b5d6396aa1b5d7b9116fc830b18facc554535a6bc7f941d4dff5f731",
@@ -63,9 +69,10 @@ const BUNDLES = [
   },
   {
     dir: "night-9f4edb5",
-    label: "new",
-    hourlyAction: ACTIONS.CONTINUE,
+    label: "9f4edb5",
+    hourlyActions: Array(HOURS).fill(ACTIONS.CONTINUE),
     hasHourlyReport: true,
+    ...ORIGINAL_DECISION,
     runId: "run-mxyffiu4-dd5a906e",
     revision: "9f4edb5dd3ebde3a9914fc3be85e0d8e1e257f85",
     analysisId: "8c7d12db-66b1-4ffd-8331-f1fab14287ec",
@@ -76,6 +83,40 @@ const BUNDLES = [
         "93f2bbf529f6ea995de27c8ba3a412ac30126b2e5e4883ca6365007ec32f9743",
       "events.jsonl.gz":
         "73594a927c4caefcab5911b51042ee71c5a5ef324a5665a4d6c477c0867e789e",
+    },
+  },
+  {
+    dir: "night-1d40d65",
+    label: "1d40d65",
+    hourlyActions: [
+      ACTIONS.CONTINUE,
+      ACTIONS.UNCONFIRMED,
+      ACTIONS.CONTINUE,
+      ACTIONS.CONTINUE,
+      ACTIONS.UNCONFIRMED,
+      ACTIONS.UNCONFIRMED,
+    ],
+    hourlyReasons: [
+      NO_REASON,
+      "inconsistency",
+      NO_REASON,
+      NO_REASON,
+      "unavailable",
+      "unavailable",
+    ],
+    hasHourlyReport: true,
+    verdict: "blocked",
+    reviewerAction: ACTIONS.UNCONFIRMED,
+    runId: "run-mxz3acjg-c835906f",
+    revision: "1d40d65f627120b076abdda2c01d087afe3f5ee4",
+    analysisId: "dba4deab-1f80-426f-b2a8-fc34f7e56573",
+    digests: {
+      "run.json":
+        "f33470a3cd8912b86fb698622d28edd11e49550cf1a93812c2ea68dcb88d7af6",
+      "report.json":
+        "61404310bd6555f7f214a9f20403258f58c9a2a38f8d2abe7a24c2ab5acd61f0",
+      "events.jsonl.gz":
+        "f5bec7b3c080ec1a85949ebf29e3135ebb13bbf97a6ba4249f055ca3814e7b17",
     },
   },
 ];
@@ -131,7 +172,7 @@ function validateRunIdentity(bundle, run, report) {
   if (bundle.runId)
     check(
       run.runId === bundle.runId && report.runId === bundle.runId,
-      "new runId mismatch",
+      `${bundle.label}: runId mismatch`,
     );
 }
 
@@ -143,10 +184,11 @@ function validateRevision(bundle, run, report) {
   );
   if (bundle.revision)
     check(
-      rev === bundle.revision &&
+      bundle.revision.startsWith(bundle.label) &&
+        rev === bundle.revision &&
         report.revision === bundle.revision &&
         report.gate?.revision === bundle.revision,
-      "new revision mismatch",
+      `${bundle.label}: revision mismatch`,
     );
 }
 
@@ -158,7 +200,7 @@ function validateGate(bundle, report) {
   if (bundle.analysisId)
     check(
       report.gate?.analysisId === bundle.analysisId,
-      "new analysisId mismatch",
+      `${bundle.label}: analysisId mismatch`,
     );
 }
 
@@ -183,9 +225,9 @@ function validateStatic(bundle, run, report) {
   validatePipelines(report.pipelines);
   validateShift(report.shift);
   check(
-    report.verdict === "needs_review" &&
-      report.reviewerAction === "INSPECT_POLICY",
-    "original verdict/reviewer action required",
+    report.verdict === bundle.verdict &&
+      report.reviewerAction === bundle.reviewerAction,
+    `${bundle.label}: original verdict/reviewer action required`,
   );
 }
 
@@ -273,6 +315,10 @@ function acceptHourlyEvent(state, event) {
   );
   requireCounts(event, TOTAL_KEYS, `hourly-review hour ${event.hour}`);
   const review = reviewAction(event, "hourly-review");
+  check(
+    event.reason === undefined || typeof event.reason === "string",
+    "hourly-review reason invalid",
+  );
   state.pendingHour = {
     ts: event.ts,
     hour: event.hour,
@@ -281,6 +327,7 @@ function acceptHourlyEvent(state, event) {
     losses: event.losses,
     remaining: event.remaining,
     review,
+    reason: event.reason,
   };
 }
 
@@ -398,14 +445,29 @@ function compareTotals(state, shift) {
   );
 }
 
+function checkReason(bundle, index, reason, label) {
+  if (!bundle.hourlyReasons) return;
+  const expected = bundle.hourlyReasons[index];
+  const ok =
+    expected === NO_REASON ? reason === undefined : reason === expected;
+  check(ok, `${bundle.label}: ${label} hour ${index + 1} reason mismatch`);
+}
+
 function compareHourly(bundle, report, state) {
   check(state.hourly.length === HOURS, "need six hourly snapshots");
+  check(
+    bundle.hourlyActions.length === HOURS &&
+      (!bundle.hourlyReasons || bundle.hourlyReasons.length === HOURS),
+    `${bundle.label}: expected hourly actions/reasons invalid`,
+  );
   state.hourly.forEach((snapshot, index) => {
     check(snapshot.hour === index + 1, "hourly snapshots out of order");
     check(
-      snapshot.review === bundle.hourlyAction,
-      "hourly review action mismatch",
+      snapshot.review === bundle.hourlyActions[index],
+      `${bundle.label}: hourly review action mismatch`,
     );
+    if (snapshot.reason !== undefined)
+      checkReason(bundle, index, snapshot.reason, "hourly-review");
   });
   if (!bundle.hasHourlyReport) return;
   const expected = report.hourlyReviews;
@@ -424,6 +486,9 @@ function compareHourly(bundle, report, state) {
       check(item?.[key] === snapshot[key], `hourlyReviews.${key} mismatch`);
     const action = reviewAction(item, "hourlyReviews");
     check(action === snapshot.review, "hourlyReviews action mismatch");
+    checkReason(bundle, index, item.reason, "hourlyReviews");
+    if (snapshot.reason !== undefined)
+      check(item.reason === snapshot.reason, "hourlyReviews reason mismatch");
   });
 }
 
@@ -496,6 +561,11 @@ function verifyDigests(dir, digests) {
 }
 
 async function verifyBundle(bundle) {
+  check(
+    /^[0-9a-f]{7}$/.test(bundle.label) &&
+      bundle.dir === `night-${bundle.label}`,
+    "archive label must be its short commit SHA",
+  );
   const dir = join(import.meta.dirname, "..", "evidence", bundle.dir);
   verifyDigests(dir, bundle.digests);
   const run = JSON.parse(readFileSync(join(dir, "run.json"), "utf8")),

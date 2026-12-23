@@ -1,0 +1,288 @@
+{
+  "scope": "Retrospective only. No changes to the overnight verdict, no export approval and no Nexus calls during this recheck.",
+  "method": "Three separate Kiro CLI 3.14.0 sessions. Each received the original reviewer rule and aggregate snapshot. RoundTrip checked the returned actions against its measured data.",
+  "promptPrefix": "Retrospective review of one archived RoundTrip checkpoint. Use only this aggregate input. Do not use tools, access files, or run commands.",
+  "runRevision": "1d40d65f627120b076abdda2c01d087afe3f5ee4",
+  "recheckRevision": "e1c7363",
+  "originalRunEndedUTC": "2026-12-23T01:31:11.697Z",
+  "originalGate": {
+    "status": "OK",
+    "project": "Xuefeng-Zhu_RoundTrip",
+    "revision": "1d40d65f627120b076abdda2c01d087afe3f5ee4",
+    "analysisId": "dba4deab-1f80-426f-b2a8-fc34f7e56573"
+  },
+  "evidence": {
+    "events.jsonl.gz": "f5bec7b3c080ec1a85949ebf29e3135ebb13bbf97a6ba4249f055ca3814e7b17",
+    "morning.html": "bdd9d5a3e40ece5e3cf81da0cdffd29469b98b74cc8c608cebf5dce31527ecd8",
+    "original.csv": "a94ea3e06c0ddb672ec09fada9083c01a905aeb955849550696d628c1293bf88",
+    "proposed-policy.json": "691daaf259acc406f8946b72b22e79dc245c0e335fc6a7bb477ffef925e4a6cf",
+    "report.json": "61404310bd6555f7f214a9f20403258f58c9a2a38f8d2abe7a24c2ab5acd61f0",
+    "run.json": "f33470a3cd8912b86fb698622d28edd11e49550cf1a93812c2ea68dcb88d7af6"
+  },
+  "verification": {
+    "events": 35922,
+    "totals": {
+      "batches": 35893,
+      "orders": 18377216,
+      "losses": 19269382,
+      "remaining": 0
+    },
+    "perAdapter": {
+      "exceljs": {
+        "remaining": 0,
+        "losses": 9634691,
+        "baselineFindings": 49451992
+      },
+      "json": {
+        "remaining": 0,
+        "losses": 9634691,
+        "baselineFindings": 28011907
+      },
+      "pandas": {
+        "remaining": 0,
+        "losses": 0,
+        "baselineFindings": 19908650
+      }
+    },
+    "samplesCheckedPerAdapter": 12,
+    "allTextAmountFailuresPerAdapter": 12,
+    "allHourlyTotalsReconciled": true,
+    "historicalSonarAnalysisRechecked": true
+  },
+  "originalHourlyReviews": [
+    {
+      "ts": "2026-12-22T20:21:11.383Z",
+      "hour": 1,
+      "batches": 5618,
+      "orders": 2876416,
+      "losses": 3016058,
+      "remaining": 0,
+      "review": "CONTINUE"
+    },
+    {
+      "ts": "2026-12-22T21:21:13.041Z",
+      "hour": 2,
+      "batches": 10759,
+      "orders": 5508608,
+      "losses": 5776034,
+      "remaining": 0,
+      "review": "UNCONFIRMED",
+      "reason": "inconsistency"
+    },
+    {
+      "ts": "2026-12-22T22:21:11.430Z",
+      "hour": 3,
+      "batches": 15849,
+      "orders": 8114688,
+      "losses": 8508634,
+      "remaining": 0,
+      "review": "CONTINUE"
+    },
+    {
+      "ts": "2026-12-22T23:21:11.194Z",
+      "hour": 4,
+      "batches": 22175,
+      "orders": 11353600,
+      "losses": 11904786,
+      "remaining": 0,
+      "review": "CONTINUE"
+    },
+    {
+      "ts": "2026-12-23T00:21:10.957Z",
+      "hour": 5,
+      "batches": 28452,
+      "orders": 14567424,
+      "losses": 15274632,
+      "remaining": 0,
+      "review": "UNCONFIRMED",
+      "reason": "unavailable"
+    },
+    {
+      "ts": "2026-12-23T01:21:10.583Z",
+      "hour": 6,
+      "batches": 34827,
+      "orders": 17831424,
+      "losses": 18697090,
+      "remaining": 0,
+      "review": "UNCONFIRMED",
+      "reason": "unavailable"
+    }
+  ],
+  "outsideScope": "Hour 2 remains UNCONFIRMED (inconsistency).",
+  "reviewRecord": {
+    "kind": "retrospective",
+    "runId": "run-mxz3acjg-c835906f",
+    "sourceSha256": "61404310bd6555f7f214a9f20403258f58c9a2a38f8d2abe7a24c2ab5acd61f0",
+    "checkedAt": "2026-12-23T03:25:47.532Z",
+    "originalVerdict": "blocked",
+    "originalFinalAction": "UNCONFIRMED",
+    "originalFinalReason": "unknown",
+    "hours": [
+      {
+        "hour": 5,
+        "orders": 14567424,
+        "remaining": 0,
+        "recheck": {
+          "review": "CONTINUE"
+        }
+      },
+      {
+        "hour": 6,
+        "orders": 17831424,
+        "remaining": 0,
+        "recheck": {
+          "review": "CONTINUE"
+        }
+      }
+    ],
+    "final": {
+      "orders": 18377216,
+      "remaining": 0,
+      "sonarAtRun": "OK",
+      "recheck": {
+        "reviewerAction": "INSPECT_POLICY",
+        "notes": [
+          "Review the proposed column types and all outputs before applying this change."
+        ]
+      }
+    }
+  },
+  "retrospectiveDecision": {
+    "review": {
+      "notes": [
+        "Review the proposed column types and all outputs before applying this change."
+      ]
+    },
+    "reviewerAction": "INSPECT_POLICY",
+    "verdict": "needs_review"
+  },
+  "reviewerResponses": [
+    {
+      "id": "hour5",
+      "rule": "Return only one action word. Respond INVESTIGATE if remaining is positive. Respond CONTINUE if remaining is 0. Baseline ID losses are expected even when they exceed orders. Respond with exactly CONTINUE or INVESTIGATE. No prose or markdown.",
+      "input": {
+        "phase": "hourly",
+        "hour": 5,
+        "batches": 28452,
+        "orders": 14567424,
+        "losses": 15274632,
+        "remaining": 0,
+        "lossesMeaning": "Baseline ID losses summed across adapters; expected even when losses exceed orders",
+        "remainingMeaning": "Repaired discrepancies; only positive remaining means INVESTIGATE, otherwise CONTINUE"
+      },
+      "model": "claude-opus-5.5",
+      "answer": "CONTINUE",
+      "startedUTC": "2026-12-23T03:25:18Z",
+      "finishedUTC": "2026-12-23T03:25:24Z",
+      "promptSHA256": "6a231dff81ed462776663164c97e7e3ec5886edf749d0719f61131f8135f33cb",
+      "streamSHA256": "b36ef58d268cfa355d4579fae679c774055ae81177a76423e766876d11a33ea2",
+      "status": "success"
+    },
+    {
+      "id": "hour6",
+      "rule": "Return only one action word. Respond INVESTIGATE if remaining is positive. Respond CONTINUE if remaining is 0. Baseline ID losses are expected even when they exceed orders. Respond with exactly CONTINUE or INVESTIGATE. No prose or markdown.",
+      "input": {
+        "phase": "hourly",
+        "hour": 6,
+        "batches": 34827,
+        "orders": 17831424,
+        "losses": 18697090,
+        "remaining": 0,
+        "lossesMeaning": "Baseline ID losses summed across adapters; expected even when losses exceed orders",
+        "remainingMeaning": "Repaired discrepancies; only positive remaining means INVESTIGATE, otherwise CONTINUE"
+      },
+      "model": "claude-opus-5.5",
+      "answer": "CONTINUE",
+      "startedUTC": "2026-12-23T03:25:24Z",
+      "finishedUTC": "2026-12-23T03:25:29Z",
+      "promptSHA256": "aeb2477ad936203282264d4b257554a0a94897907d7f4ab12344c13b0039526e",
+      "streamSHA256": "6673cbedec403b3d52bf4f2164c9d4c65dc90b5b7f48c3879aaa22a0783316c8",
+      "status": "success"
+    },
+    {
+      "id": "final",
+      "rule": "Return only one action word. INVESTIGATE if repaired findings or remaining discrepancies exist or if observed negative control failures differ from expected. Otherwise choose CHECK_SONAR if sonar is not OK or INSPECT_POLICY if sonar is OK. No prose or markdown.",
+      "input": {
+        "phase": "final",
+        "baseline": {
+          "schema": "order_id: text, zip: text, amount: decimal, note: text",
+          "counts": {
+            "orders": 36,
+            "distinctIds": 16,
+            "amountsNumeric": true,
+            "findings": 73
+          }
+        },
+        "repaired": {
+          "schema": "order_id: text, zip: text, amount: decimal, note: text",
+          "counts": {
+            "orders": 36,
+            "distinctIds": 36,
+            "amountsNumeric": true,
+            "findings": 0
+          }
+        },
+        "allTextNegativeControl": {
+          "expectedNumericTypeFailures": 36,
+          "observedNumericTypeFailures": 36,
+          "perAdapter": [
+            {
+              "id": "exceljs",
+              "label": "ExcelJS",
+              "expected": 12,
+              "observed": 12
+            },
+            {
+              "id": "json",
+              "label": "JavaScript JSON",
+              "expected": 12,
+              "observed": 12
+            },
+            {
+              "id": "pandas",
+              "label": "Pandas",
+              "expected": 12,
+              "observed": 12
+            }
+          ]
+        },
+        "lossesMeaning": "IDs lost in baseline only",
+        "remainingMeaning": "Repaired discrepancies",
+        "sonar": "OK",
+        "shift": {
+          "batches": 35893,
+          "orders": 18377216,
+          "losses": 19269382,
+          "remaining": 0,
+          "perAdapter": {
+            "exceljs": {
+              "baselineFindings": 49451992,
+              "losses": 9634691,
+              "remaining": 0
+            },
+            "json": {
+              "baselineFindings": 28011907,
+              "losses": 9634691,
+              "remaining": 0
+            },
+            "pandas": {
+              "baselineFindings": 19908650,
+              "losses": 0,
+              "remaining": 0
+            }
+          },
+          "startedAt": "2026-12-22T19:21:10.156Z",
+          "endedAt": "2026-12-23T01:31:10.766Z",
+          "elapsedMs": 22200503
+        }
+      },
+      "model": "claude-opus-5.5",
+      "answer": "INSPECT_POLICY",
+      "startedUTC": "2026-12-23T03:25:29Z",
+      "finishedUTC": "2026-12-23T03:25:34Z",
+      "promptSHA256": "fc2c449aea7a0da82307c80ac29321b749d3ffa3f6a68e2698917723f7912788",
+      "streamSHA256": "0b7fbc30ce21d6c38c8a892a1c89b41c8db5754e4475add6a584649fd465a810",
+      "status": "success"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+<section id="supplement" aria-labelledby="supplement-title">
+<div class="printOnly printTitle">The RoundTrip Post</div>
+<div class="stamp"><span>Review supplement</span><span>23 December 2026 · 03:25 UTC</span></div>
+<h2 id="supplement-title">Two missed checks, one decision left</h2>
+<p class="intro">Claude Opus 5.5 reviewed the saved results in Kiro CLI. It recommended continuing at both missed checkpoints and inspecting the column policy at the end. <strong>The export remains blocked.</strong></p>
+<div class="ledger" role="table" aria-label="Overnight record and subsequent review">
+<div role="row" class="entry colnames"><span role="columnheader">Checkpoint</span><span role="columnheader">Orders</span><span role="columnheader">Overnight record</span><span role="columnheader">Opus 5.5 recheck</span></div>
+<div role="row" class="entry"><b role="cell">Hour 5</b><span role="cell">14,567,424</span><span role="cell" class="prior">Reviewer unavailable</span><span role="cell" class="action">CONTINUE</span></div>
+<div role="row" class="entry"><b role="cell">Hour 6</b><span role="cell">17,831,424</span><span role="cell" class="prior">Reviewer unavailable</span><span role="cell" class="action">CONTINUE</span></div>
+<div role="row" class="entry"><b role="cell">Final review</b><span role="cell">18,377,216</span><span role="cell" class="prior">Unconfirmed</span><span role="cell" class="action">INSPECT_POLICY</span></div>
+</div>
+<div class="follow">
+<div><h3>What the recheck covered</h3><p>Three separate Kiro CLI sessions each received one saved summary and the original decision rule. RoundTrip checked all three responses against the measurements. The six-hour run was not repeated.</p><p>All 35,893 batches recorded zero differences after repair. The all-text control triggered all 36 expected amount errors. SonarQube passed revision 1d40d65.</p></div>
+<div><h3>Why the hold still stands</h3><p>The later result, <strong>needs_review</strong>, calls for a data owner to decide whether “NA”, a blank and “NULL” should remain distinct. The proposed policy preserves all three.</p><p>Hour 2 remains unresolved. The reviewer requested investigation despite zero measured differences. This supplement leaves that disagreement and the original blocked verdict on record.</p></div>
+</div>
+<p class="refs"><a href="recheck.json">Review inputs and replies (JSON)</a> &nbsp;·&nbsp; <a href="report.json">Original report</a> &nbsp;·&nbsp; <a href="https://github.com/Xuefeng-Zhu/RoundTrip/tree/gh-pages/runs/1d40d65">Overnight log</a> &nbsp;·&nbsp; <a href="#top">Back to front page ↑</a></p>
+<p class="printOnly receipt"><strong>Edition 1d40d65 · Run run-mxz3acjg-c835906f</strong><br>Review inputs, responses and timestamps<br><a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/recheck.json">https://xuefeng-zhu.github.io/RoundTrip/1d40d65/recheck.json</a></p>
+</section>

@@ -1,4 +1,8 @@
 import {
+  requestReviewWithBackup,
+  REVIEW_REASONS as HOURLY_REASONS,
+} from "./review.mjs";
+import {
   mkdirSync,
   readFileSync,
   renameSync,
@@ -105,12 +109,7 @@ async function checkBatch(adapters, csv, policy) {
 }
 
 const HOURLY_ACTIONS = new Set(["CONTINUE", "INVESTIGATE"]);
-export const HOURLY_REASONS = Object.freeze({
-  UNAVAILABLE: "unavailable",
-  INVALID_ACTION: "invalid-action",
-  INCONSISTENCY: "inconsistency",
-  INVALID_INPUT: "invalid-input",
-});
+export { HOURLY_REASONS };
 
 function validHourlyTotals(totals) {
   return (
@@ -136,26 +135,34 @@ function hourlyInput(hour, totals) {
   };
 }
 
-export async function runHourlyReview({ hour, totals, hourlyReview } = {}) {
+function judgeHourly({ output, reason }, expected) {
+  if (reason) return { review: "UNCONFIRMED", reason };
+  const action = typeof output === "string" ? output.trim() : "";
+  if (!HOURLY_ACTIONS.has(action))
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_ACTION };
+  if (action !== expected)
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INCONSISTENCY };
+  return { review: action };
+}
+
+export async function runHourlyReview({
+  hour,
+  totals,
+  hourlyReview,
+  backupReview,
+} = {}) {
   if (!Number.isSafeInteger(hour) || hour < 0 || !validHourlyTotals(totals))
     return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_INPUT };
   if (typeof hourlyReview !== "function")
     return { review: "UNCONFIRMED", reason: HOURLY_REASONS.UNAVAILABLE };
-  let output;
-  try {
-    output = await hourlyReview(hourlyInput(hour, totals));
-  } catch {
-    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.UNAVAILABLE };
-  }
-  if (typeof output !== "string")
-    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_ACTION };
-  const action = output.trim();
-  if (!HOURLY_ACTIONS.has(action))
-    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_ACTION };
+  const result = await requestReviewWithBackup(
+    hourlyReview,
+    backupReview,
+    hourlyInput(hour, totals),
+  );
   const expected = totals.remaining > 0 ? "INVESTIGATE" : "CONTINUE";
-  if (action !== expected)
-    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INCONSISTENCY };
-  return { review: action };
+  const retry = result.attempt > 1 ? { attempts: result.attempt } : {};
+  return { ...judgeHourly(result, expected), ...retry, ...result.trail };
 }
 
 export async function sweep({
@@ -165,6 +172,7 @@ export async function sweep({
   policy,
   log,
   hourlyReview,
+  backupReview,
 } = {}) {
   if (typeof dir !== "string" || dir.length === 0)
     throw new Error("sweep: dir is required");
@@ -225,17 +233,17 @@ export async function sweep({
 
     const hour = Math.floor(elapsed() / 3600000);
     if (hourlyReview && hour > lastHour) {
-      const { review, reason } = await runHourlyReview({
+      const result = await runHourlyReview({
         hour,
         totals,
         hourlyReview,
+        backupReview,
       });
       log({
         type: "hourly-review",
         hour,
         ...totals,
-        review,
-        ...(review === "UNCONFIRMED" ? { reason } : {}),
+        ...result,
       });
       lastHour = hour;
     }

@@ -1,3 +1,8 @@
+import {
+  requestReviewWithBackup,
+  reviewLabel,
+  REVIEW_REASONS,
+} from "./review.mjs";
 import { checkGate } from "./gate.mjs";
 import { createCrew, requestRepair } from "./agents.mjs";
 import { auditAdapter, excelAdapter } from "./adapters/index.mjs";
@@ -88,7 +93,7 @@ function offlineDiagnosis() {
   };
 }
 
-export function decideReview(summary, recommendation) {
+export function decideReview(summary, recommendation, failure) {
   const control = summary.allTextNegativeControl;
   const perAdapterMismatch = control.perAdapter?.some(
     (entry) => entry.observed !== entry.expected,
@@ -114,10 +119,15 @@ export function decideReview(summary, recommendation) {
       "Review the proposed column types and all outputs before applying this change.",
   };
   const review = { notes: [notes[expected]] };
-  if (!matched)
+  if (!matched) {
+    const mismatch = Object.hasOwn(notes, recommendation)
+      ? REVIEW_REASONS.INCONSISTENCY
+      : REVIEW_REASONS.INVALID_ACTION;
+    review.reason = reviewLabel(failure) ? failure : mismatch;
     review.notes.push(
-      "Reviewer unavailable or inconsistent with measured results. Manual investigation required.",
+      reviewLabel(review.reason) + ". Manual investigation required.",
     );
+  }
   return {
     review,
     reviewerAction: matched ? (recommendation ?? "OFFLINE") : "UNCONFIRMED",
@@ -128,6 +138,53 @@ export function decideReview(summary, recommendation) {
   };
 }
 
+export function finalSummary(pipelines, shift, sonar) {
+  const perAdapter = pipelines.map((pipeline) => {
+    const expected = pipeline.after.orders;
+    const observed = countNumericTypeFailures(pipeline.control);
+    return {
+      id: pipeline.id,
+      label: pipeline.label,
+      expected,
+      observed,
+    };
+  });
+  return {
+    phase: "final",
+    baseline: aggregateSummary(pipelines, "before"),
+    repaired: aggregateSummary(pipelines, "after"),
+    allTextNegativeControl: {
+      expectedNumericTypeFailures: perAdapter.reduce(
+        (sum, entry) => sum + entry.expected,
+        0,
+      ),
+      observedNumericTypeFailures: perAdapter.reduce(
+        (sum, entry) => sum + entry.observed,
+        0,
+      ),
+      perAdapter,
+    },
+    lossesMeaning: "IDs lost in baseline only",
+    remainingMeaning: "Repaired discrepancies",
+    sonar,
+    shift,
+  };
+}
+
+export async function runFinalReview(summary, ask, backup) {
+  const { output, reason, attempt, trail } = await requestReviewWithBackup(
+    ask,
+    backup,
+    summary,
+  );
+  // Only the explicitly offline path may omit a recommendation.
+  const action = typeof output === "string" ? output.trim() : null;
+  const decision = decideReview(summary, action, reason);
+  if (attempt > 1) decision.review.attempts = attempt;
+  Object.assign(decision.review, trail);
+  return decision;
+}
+
 export function buildSteps({
   csv,
   live,
@@ -135,6 +192,7 @@ export function buildSteps({
   project,
   revision,
   adapters = [excelAdapter],
+  backup = null,
 }) {
   if (
     !adapters.length ||
@@ -235,45 +293,14 @@ export function buildSteps({
       run: async (previous) => {
         const gate = await checkGate(project, revision);
         const pipelines = previous.pipelines;
-        const perAdapter = pipelines.map((pipeline) => {
-          const expected = pipeline.after.orders;
-          const observed = countNumericTypeFailures(pipeline.control);
-          return {
-            id: pipeline.id,
-            label: pipeline.label,
-            expected,
-            observed,
-          };
-        });
-        const summary = {
-          phase: "final",
-          baseline: aggregateSummary(pipelines, "before"),
-          repaired: aggregateSummary(pipelines, "after"),
-          allTextNegativeControl: {
-            expectedNumericTypeFailures: perAdapter.reduce(
-              (sum, entry) => sum + entry.expected,
-              0,
-            ),
-            observedNumericTypeFailures: perAdapter.reduce(
-              (sum, entry) => sum + entry.observed,
-              0,
-            ),
-            perAdapter,
-          },
-          lossesMeaning: "IDs lost in baseline only",
-          remainingMeaning: "Repaired discrepancies",
-          sonar: gate.status,
-          shift: previous.shift,
-        };
-        let recommendation;
-        if (live) {
-          try {
-            recommendation = await getCrew().review(summary);
-          } catch {
-            recommendation = null;
-          }
-        }
-        const decision = decideReview(summary, recommendation);
+        const summary = finalSummary(pipelines, previous.shift, gate.status);
+        const decision = live
+          ? await runFinalReview(
+              summary,
+              (input) => getCrew().review(input),
+              backup,
+            )
+          : decideReview(summary);
         const result = {
           ...decision,
           shift: previous.shift,

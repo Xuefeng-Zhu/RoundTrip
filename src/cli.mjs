@@ -25,7 +25,8 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { createCrew } from "./agents.mjs";
+import { createBackupReviewer, createCrew } from "./agents.mjs";
+import { reviewTrail } from "./review.mjs";
 import { corpus } from "./corpus.mjs";
 import { runCrew } from "./workflow.mjs";
 import { buildSteps } from "./pipeline.mjs";
@@ -247,7 +248,8 @@ export function hourlySnapshot(event) {
     review,
   };
   if (reason !== undefined) snapshot.reason = reason;
-  return snapshot;
+  if (event.attempts === 2) snapshot.attempts = 2;
+  return Object.assign(snapshot, reviewTrail(event));
 }
 
 // One pass over events.jsonl after a shift run: the renderer tail stays
@@ -292,6 +294,7 @@ const configOf = (args) => ({
   revision: args.revision,
   input: args.input ?? null,
   live: args.live,
+  ...(args.backupModel ? { backupModel: args.backupModel } : {}),
   minutes: args.command === "shift" ? args.minutes : null,
 });
 
@@ -429,6 +432,9 @@ function complete(dir, args, csv) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  // Fail fast on a misconfigured opt-in backup before any work or credits.
+  const backup = args.live ? createBackupReviewer() : null;
+  if (backup) args.backupModel = backup.model;
   const adapters = selectAdapters(args.adapter);
   const dir = args.out;
   mkdirSync(dir, { recursive: true });
@@ -459,6 +465,7 @@ async function main() {
       save,
       project: args.project,
       revision: args.revision,
+      backup,
     });
     const hourlyReview = args.live
       ? (summary) => createCrew().review(summary)
@@ -478,6 +485,7 @@ async function main() {
                   policy: previous.policy,
                   log,
                   hourlyReview,
+                  backupReview: backup,
                 }),
               }),
             },

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoundTrip Morning report</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#1c2228;background:white;font:16px/1.48 "Helvetica Neue",Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{max-width:960px;margin:0 auto;padding:30px 36px;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #202327;padding-bottom:10px;color:#515760;font-size:14px}
+header strong{font-size:18px;letter-spacing:-.65px;color:#202327}
+header time{margin-left:auto}
+button{padding:0;border:0;background:none;font:inherit;color:#164ca2;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+h1,h2,p{margin:0}
+h1{margin:26px 0 6px;font-size:36px;line-height:1.12;font-weight:650;letter-spacing:-1.25px}
+p.lead{font:20px/1.42 Georgia,"Times New Roman",serif;max-width:74ch}
+h2{font-size:18px;line-height:1.3;letter-spacing:-.35px;font-weight:650;margin-bottom:4px}
+section{margin-top:24px}
+section p{font-size:15px}
+.decision{padding-left:16px;border-left:3px solid #2453aa;margin:20px 0 28px}
+.decision h2{color:#184894}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.4;margin-top:11px}
+th,td{text-align:left;border-bottom:1px solid #dfe2e5;padding:6px 12px 6px 0;font-weight:400;vertical-align:baseline}
+thead th{font-size:13px;color:#4e555c;border-color:#818990;font-weight:500;white-space:nowrap}
+td:last-child,th:last-child{padding-right:0}
+code,footer{font:13px/1.5 "SFMono-Regular",Menlo,Consolas,monospace}
+mark{background:#ffecac;color:#322405;font-weight:bold}
+td i{font-size:14px;color:#555d66}
+.note{margin-top:8px;color:#49515a;font-size:14px}
+.totals :is(td,th):not(:first-child){text-align:right}
+summary{cursor:pointer;color:#184894;font-size:14px;padding:11px 0 2px}
+ol{margin:4px 0 0;padding-left:20px;font-size:14px}
+li{padding:2px 0}
+footer{margin-top:22px;border-top:1px solid #888f99;padding-top:10px;color:#535b64;font-size:12px;line-height:1.7}
+@media screen and (max-width:840px){
+main{padding:20px}
+header{flex-wrap:wrap;gap:4px 12px}
+header time{margin-left:auto}
+h1{font-size:30px;margin-top:22px}
+p.lead{font-size:18px}
+table,tbody,tr,td,th{display:block}
+thead{display:none}
+tr{border-top:1px solid #aab1b7;padding:7px 0 9px}
+td,th{border:none;padding:2px 0}
+th{font-weight:600}
+td{display:flex;justify-content:space-between;gap:6px;text-align:right}
+td:before{content:attr(data-label);color:#535b64;text-align:left;font-size:13px}
+code{font-size:12px}
+}
+@media screen and (max-width:480px){
+header time{margin:0;width:76%;font-size:13px}
+button{margin-left:auto}
+}
+@media print{
+@page{size:A4;margin:14mm}
+main{padding:0}
+button{display:none}
+h1{font-size:28px;margin-top:18px}
+p.lead{font-size:17px}
+section,.decision{margin:15px 0}
+section p,summary,.note{font-size:13px}
+th,td{font-size:12px;padding:4px 5px 4px 0}
+code,footer{font-size:10.5px}
+thead th{font-size:11px}
+details::details-content{display:block;content-visibility:visible}
+ol{columns:2;font-size:11px}
+li{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>RoundTrip</strong> Morning report <time>22 December 2026</time><button onclick="window.print()">Print</button></header>
+<h1>Order export review</h1>
+<p class="lead">All three repaired exports matched the source on 18,377,216 generated orders.</p>
+<section class="decision"><h2>Hold the export</h2><p>Review the proposed column types and all outputs before applying this change. Reviewer unavailable or inconsistent with measured results. Manual investigation required.</p></section>
+<section>
+<h2>What changed in the sample</h2>
+<p>ExcelJS and JavaScript JSON reduced 12 distinct IDs to 2. Reading IDs as text preserved every digit.</p>
+<table class="sample"><thead><tr><th>Pipeline</th><th>CSV row</th><th>Source</th><th>First export</th><th>After repair</th></tr></thead><tbody><tr><th scope="row">ExcelJS · order_id</th><td data-label="CSV row">2</td><td data-label="Source"><code>1234567890123456<mark>78</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345678</code></td></tr><tr><th scope="row">ExcelJS · order_id</th><td data-label="CSV row">3</td><td data-label="Source"><code>1234567890123456<mark>79</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345679</code></td></tr><tr><th scope="row">JavaScript JSON · order_id</th><td data-label="CSV row">2</td><td data-label="Source"><code>1234567890123456<mark>78</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345678</code></td></tr><tr><th scope="row">Pandas · zip</th><td data-label="CSV row">2</td><td data-label="Source"><code>00501</code></td><td data-label="First export"><code>501</code></td><td data-label="After repair"><code>00501</code></td></tr><tr><th scope="row">Pandas · note</th><td data-label="CSV row">8</td><td data-label="Source"><code>NA</code></td><td data-label="First export"><em>missing</em></td><td data-label="After repair"><code>NA</code></td></tr><tr><th scope="row">Pandas · note</th><td data-label="CSV row">13</td><td data-label="Source"><code>NULL</code></td><td data-label="First export"><em>missing</em></td><td data-label="After repair"><code>NULL</code></td></tr></tbody></table>
+<p class="note">Reading every column as text broke the amount checks. Keep amounts numeric so totals still work.</p>
+</section>
+<section>
+<h2>Overnight verification</h2>
+<p>Run 19:21:10–01:31:10 UTC · 6h 10m elapsed · 35,893 batches.</p>
+<table class="totals"><thead><tr><th>Pipeline</th><th>Baseline findings</th><th>Lost IDs</th><th>Remaining after repair</th></tr></thead><tbody><tr><th scope="row">ExcelJS</th><td data-label="Baseline findings">49,451,992</td><td data-label="Lost IDs">9,634,691</td><td data-label="Remaining after repair">0</td></tr><tr><th scope="row">JavaScript JSON</th><td data-label="Baseline findings">28,011,907</td><td data-label="Lost IDs">9,634,691</td><td data-label="Remaining after repair">0</td></tr><tr><th scope="row">Pandas</th><td data-label="Baseline findings">19,908,650</td><td data-label="Lost IDs">0</td><td data-label="Remaining after repair">0</td></tr></tbody></table>
+<details><summary>3 of 6 hourly reviews recommended continuing. Hour 2 · UNCONFIRMED Hour 5 · UNCONFIRMED Hour 6 · UNCONFIRMED</summary><ol><li><time datetime="2026-12-22T20:21:11.383Z">20:21:11 UTC</time> · 2,876,416 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T21:21:13.041Z">21:21:13 UTC</time> · 5,508,608 orders · <strong>UNCONFIRMED</strong></li><li><time datetime="2026-12-22T22:21:11.430Z">22:21:11 UTC</time> · 8,114,688 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T23:21:11.194Z">23:21:11 UTC</time> · 11,353,600 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-23T00:21:10.957Z">00:21:10 UTC</time> · 14,567,424 orders · <strong>UNCONFIRMED</strong></li><li><time datetime="2026-12-23T01:21:10.583Z">01:21:10 UTC</time> · 17,831,424 orders · <strong>UNCONFIRMED</strong></li></ol></details>
+</section>
+<footer>live Omega + Tirion · synthetic CSV · blocked · UNCONFIRMED<br>Sonar OK · 1d40d65f6271 · dba4deab-1f80-426f-b2a8-fc34f7e56573 · run-mxz3acjg-c835906f</footer>
+</main>
+</body>
+</html>
