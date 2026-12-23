@@ -375,9 +375,50 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 -->
-</head>
+<style>
+.updateLink{color:#952314;font-weight:700;white-space:nowrap}
+#supplement{border-top:5px double;margin:26px 0 18px;padding:14px 0 0;scroll-margin:16px}
+#supplement .stamp{display:flex;justify-content:space-between;flex-wrap:wrap;gap:7px;color:#932617;font:700 13px/1.5 Georgia,serif;letter-spacing:1.6px;text-transform:uppercase}
+#supplement h2{font-size:clamp(34px,4.7vw,55px);line-height:1.05;letter-spacing:-.03em;text-align:left;margin:17px 0 9px}
+#supplement .intro{font-size:clamp(18px,2.1vw,23px);line-height:1.38;max-width:82ch}
+#supplement .ledger{margin:18px 0 22px;border-top:2px solid;border-bottom:2px solid;font-variant-numeric:tabular-nums}
+#supplement .entry{display:grid;grid-template-columns:1.1fr .9fr 1.6fr 1.35fr;align-items:baseline;gap:10px;border-top:1px solid #b9af99;padding:13px 4px 10px;font-size:19px;line-height:1.29}
+#supplement .colnames{font-weight:700;font-size:15px;letter-spacing:1px;text-transform:uppercase;border-top:0}
+#supplement .prior{color:#922a19}
+#supplement .action{color:#245448;font-weight:700}
+#supplement .follow{display:grid;grid-template-columns:1fr 1fr;gap:38px}
+#supplement h3{font-size:25px;line-height:1.1;margin-bottom:9px}
+#supplement .follow p{font-size:18px;line-height:1.42;margin:0 0 10px}
+#supplement .refs{border-top:1px solid #b9af99;padding:12px 0 4px;font-size:16px;line-height:1.6}
+#supplement .printOnly{display:none}
+@media screen and (max-width:820px){
+#supplement .entry{grid-template-columns:1fr auto;font-size:17px;gap:4px 10px;padding:12px 0}
+#supplement .colnames{display:none}
+#supplement .prior,#supplement .action{grid-column:1/-1}
+#supplement .prior:before{content:'Original · '}
+#supplement .action:before{content:'Recheck · '}
+#supplement .follow{grid-template-columns:1fr;gap:13px}
+#supplement .stamp{font-size:11px;letter-spacing:1px}
+}
+@media print{
+.updateLink{display:none}
+.paper-source:after{content:"   ·   See the review supplement on page 2."}
+#supplement{break-before:page;margin:0;padding-top:9px}
+#supplement .printOnly{display:block}
+#supplement .printTitle{font:400 45px/1.25 Chomsky,Georgia;text-align:center;border-bottom:1px solid;margin-bottom:12px}
+#supplement h2{font-size:41px;margin-top:26px}
+#supplement .intro{font-size:19px}
+#supplement .entry{font-size:14px;gap:6px}
+#supplement .colnames{font-size:12px}
+#supplement .follow{gap:24px}
+#supplement .follow p{font-size:16px}
+#supplement h3{font-size:21px}
+#supplement .refs{display:none}
+#supplement .receipt{margin:26px 0;border-top:3px double;padding-top:12px;line-height:1.6;font-size:14px}
+}
+</style></head>
 <body>
-<main>
+<main id="top">
 <div class="mast">
 <div class="ear ear-l"><span class="ear-tag">Night Shift</span><span class="ear-sub">Order export review</span></div>
 <h1 class="masthead">The RoundTrip Post</h1>
@@ -387,7 +428,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <p class="hold">Export blocked</p>
 <h2 class="headline">Two orders, one number</h2>
 <p class="lead">All three repaired exports matched the source on 18,377,216 synthetic orders.</p>
-<p class="instruction"><strong>Hold the export.</strong> The final review was unconfirmed. Check the proposed column types and all three outputs before release.</p>
+<p class="instruction"><strong>Hold the export.</strong> The final review was unconfirmed. Check the proposed column types and all three outputs before release. <a class="updateLink" href="#supplement">Read the supplement ↓</a></p>
 <div class="lead-grid">
 <div class="story">
 <p>Two orders went into a spreadsheet with IDs ending in 678 and 679. Both came back ending in 680. The file opened normally.</p>
@@ -422,11 +463,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <details><summary>View all six hourly reviews · 3 continue, 3 unconfirmed</summary><ol><li><time datetime="2026-12-22T20:21:11.383Z">20:21:11 UTC</time> · 2,876,416 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T21:21:13.041Z">21:21:13 UTC</time> · 5,508,608 orders · <strong>UNCONFIRMED</strong> · conflicting advice</li><li><time datetime="2026-12-22T22:21:11.430Z">22:21:11 UTC</time> · 8,114,688 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-22T23:21:11.194Z">23:21:11 UTC</time> · 11,353,600 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-23T00:21:10.957Z">00:21:10 UTC</time> · 14,567,424 orders · <strong>UNCONFIRMED</strong> · reviewer unavailable</li><li><time datetime="2026-12-23T01:21:10.583Z">01:21:10 UTC</time> · 17,831,424 orders · <strong>UNCONFIRMED</strong> · reviewer unavailable</li></ol></details>
 </section>
 <p class="paper-source">Evidence and source code at <a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/">xuefeng-zhu.github.io/RoundTrip/1d40d65/</a></p>
+<section id="supplement" aria-labelledby="supplement-title">
+<div class="printOnly printTitle">The RoundTrip Post</div>
+<div class="stamp"><span>Review supplement</span><span>23 December 2026 · 03:25 UTC</span></div>
+<h2 id="supplement-title">Two missed checks, one decision left</h2>
+<p class="intro">Claude Opus 5.5 reviewed the saved results in Kiro CLI. It recommended continuing at both missed checkpoints and inspecting the column policy at the end. <strong>The export remains blocked.</strong></p>
+<div class="ledger" role="table" aria-label="Overnight record and subsequent review">
+<div role="row" class="entry colnames"><span role="columnheader">Checkpoint</span><span role="columnheader">Orders</span><span role="columnheader">Overnight record</span><span role="columnheader">Opus 5.5 recheck</span></div>
+<div role="row" class="entry"><b role="cell">Hour 5</b><span role="cell">14,567,424</span><span role="cell" class="prior">Reviewer unavailable</span><span role="cell" class="action">CONTINUE</span></div>
+<div role="row" class="entry"><b role="cell">Hour 6</b><span role="cell">17,831,424</span><span role="cell" class="prior">Reviewer unavailable</span><span role="cell" class="action">CONTINUE</span></div>
+<div role="row" class="entry"><b role="cell">Final review</b><span role="cell">18,377,216</span><span role="cell" class="prior">Unconfirmed</span><span role="cell" class="action">INSPECT_POLICY</span></div>
+</div>
+<div class="follow">
+<div><h3>What the recheck covered</h3><p>Three separate Kiro CLI sessions each received one saved summary and the original decision rule. RoundTrip checked all three responses against the measurements. The six-hour run was not repeated.</p><p>All 35,893 batches recorded zero differences after repair. The all-text control triggered all 36 expected amount errors. SonarQube passed revision 1d40d65.</p></div>
+<div><h3>Why the hold still stands</h3><p>The later result, <strong>needs_review</strong>, calls for a data owner to decide whether “NA”, a blank and “NULL” should remain distinct. The proposed policy preserves all three.</p><p>Hour 2 remains unresolved. The reviewer requested investigation despite zero measured differences. This supplement leaves that disagreement and the original blocked verdict on record.</p></div>
+</div>
+<p class="refs"><a href="recheck.json">Review inputs and replies (JSON)</a> &nbsp;·&nbsp; <a href="report.json">Original report</a> &nbsp;·&nbsp; <a href="https://github.com/Xuefeng-Zhu/RoundTrip/tree/gh-pages/runs/1d40d65">Overnight log</a> &nbsp;·&nbsp; <a href="#top">Back to front page ↑</a></p>
+<p class="printOnly receipt"><strong>Edition 1d40d65 · Run run-mxz3acjg-c835906f</strong><br>Review inputs, responses and timestamps<br><a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/recheck.json">https://xuefeng-zhu.github.io/RoundTrip/1d40d65/recheck.json</a></p>
+</section>
 <section class="sheet sources">
 <h2 class="bar">Sources</h2>
 <nav class="links" aria-label="Run evidence"><a href="https://github.com/Xuefeng-Zhu/RoundTrip">GitHub</a><a href="https://github.com/Xuefeng-Zhu/RoundTrip/tree/1d40d65f627120b076abdda2c01d087afe3f5ee4">Source at 1d40d65</a><a href="report.json">Report JSON</a><a href="events.jsonl.gz" download>Full log (.gz)</a><a href="https://sonarcloud.io/api/qualitygates/project_status?analysisId=dba4deab-1f80-426f-b2a8-fc34f7e56573">Sonar result</a><a href="morning.pdf">PDF</a><a href="run.json">Run settings</a><a href="https://github.com/Xuefeng-Zhu/RoundTrip/blob/1d40d65f627120b076abdda2c01d087afe3f5ee4/evidence/build.md">How it was built</a><a href="original.html">Original morning report</a><a href="original.csv" download>Sample CSV</a><a href="proposed-policy.json">Proposed types</a><a href="../post/9f4edb5/">Previous edition</a></nav>
 </section>
-<footer>live Omega + Tirion · synthetic CSV · blocked · UNCONFIRMED<br>Sonar OK · 1d40d65f6271 · dba4deab-1f80-426f-b2a8-fc34f7e56573 · run-mxz3acjg-c835906f</footer>
+<footer>Original overnight record · live Omega + Tirion · synthetic CSV · blocked · UNCONFIRMED<br>Sonar OK · 1d40d65f6271 · dba4deab-1f80-426f-b2a8-fc34f7e56573 · run-mxz3acjg-c835906f</footer>
 </main>
 <script>
 (function () {
