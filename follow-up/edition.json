@@ -1,0 +1,28 @@
+{
+  "digests": {
+    "run.json": "8274d2ab1f3e2acdbd29c490fc8dacbd8181f6b542865cf61e1e30e5bc834a66",
+    "report.json": "1217533a5057e1d1bf338bc14492310c13ae719ef17c4788cafabf1ecbc07dd4",
+    "original.csv": "a94ea3e06c0ddb672ec09fada9083c01a905aeb955849550696d628c1293bf88",
+    "proposed-policy.json": "691daaf259acc406f8946b72b22e79dc245c0e335fc6a7bb477ffef925e4a6cf",
+    "original.html": "358dad157f3b3c5b58664087cd62b3c085b10f3301c54509af48c0c3f2b91e24",
+    "events.jsonl.gz": "a9a8abb1c3a532c1e91eeba3d1bcd20662f1717977b9a5a5692d0d1534ba5f71"
+  },
+  "hourlyActions": [
+    "CONTINUE",
+    "CONTINUE",
+    "CONTINUE",
+    "CONTINUE",
+    "CONTINUE",
+    "CONTINUE"
+  ],
+  "hourlyReasons": [
+    "none",
+    "none",
+    "none",
+    "none",
+    "none",
+    "none"
+  ],
+  "verdict": "needs_review",
+  "reviewerAction": "INSPECT_POLICY"
+}

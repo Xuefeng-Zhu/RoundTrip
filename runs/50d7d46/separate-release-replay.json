@@ -1,0 +1,63 @@
+{
+  "status": "passed",
+  "sha": "3b86d6d33bc80628aacebf7793ceb101e529390b",
+  "tasks": [
+    {
+      "name": "receipts",
+      "status": "passed",
+      "ms": 2698,
+      "counts": {
+        "commits": 9,
+        "receipts": 17,
+        "filesChecked": 41
+      }
+    },
+    {
+      "name": "regression",
+      "status": "passed",
+      "ms": 3881,
+      "counts": {
+        "tests": 39,
+        "pass": 39,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      }
+    },
+    {
+      "name": "archives",
+      "status": "passed",
+      "ms": 344,
+      "counts": {
+        "archives": 3
+      }
+    },
+    {
+      "name": "latest",
+      "status": "passed",
+      "ms": 97,
+      "counts": {}
+    },
+    {
+      "name": "followup",
+      "status": "passed",
+      "ms": 222,
+      "counts": {
+        "archives": 1
+      }
+    },
+    {
+      "name": "judge",
+      "status": "passed",
+      "ms": 11981,
+      "counts": {
+        "batchesAtKill": 17,
+        "batches": 153,
+        "orders": 78336,
+        "remaining": 0
+      }
+    }
+  ],
+  "ms": 20169
+}
