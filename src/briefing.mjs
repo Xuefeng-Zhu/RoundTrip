@@ -1,3 +1,4 @@
+import { reviewLabel } from "./review.mjs";
 // Morning report handover for data engineers. Every dynamic value is escaped.
 const ESC = {
   "&": "&amp;",
@@ -326,7 +327,10 @@ function hourlyList(reviews) {
       if (num(x.orders)) parts.push(int(x.orders) + " orders");
       if (num(x.remaining) && x.remaining > 0)
         parts.push(int(x.remaining) + " remaining");
-      return `<li>${time}${parts.length ? ` · ${parts.join(" · ")}` : ""} · <strong>${has(x.review) ? esc(x.review) : "Not recorded"}</strong></li>`;
+      const label = x.review === "UNCONFIRMED" && reviewLabel(x.reason);
+      const detail = label ? " · " + esc(label) : "";
+      const retry = x.attempts === 2 ? " · 2 attempts" : "";
+      return `<li>${time}${parts.length ? ` · ${parts.join(" · ")}` : ""} · <strong>${has(x.review) ? esc(x.review) : "Not recorded"}</strong>${detail}${retry}</li>`;
     })
     .join("");
 }

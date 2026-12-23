@@ -38,7 +38,9 @@ const clip = (text) => {
 export function createCrew(env = process.env, overrides = {}) {
   const apiKey = env?.FIREWORKS_API_KEY;
   if (typeof apiKey !== "string" || !apiKey.trim())
-    throw new Error("FIREWORKS_API_KEY is required");
+    throw Object.assign(new Error("FIREWORKS_API_KEY is required"), {
+      code: "MISSING_KEY",
+    });
   const createModel = overrides.createModel ?? chatCompletionsModel;
   const createApp = overrides.createApp ?? createOmega;
   const provider = createModel({
@@ -92,7 +94,10 @@ export function createCrew(env = process.env, overrides = {}) {
         : typeof output?.text === "string"
           ? output.text
           : "";
-    if (!text.trim()) throw new Error("Agent returned no output");
+    if (!text.trim())
+      throw Object.assign(new Error("Agent returned no output"), {
+        code: "EMPTY_RESPONSE",
+      });
     return clip(text);
   };
   return {

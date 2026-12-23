@@ -247,6 +247,7 @@ export function hourlySnapshot(event) {
     review,
   };
   if (reason !== undefined) snapshot.reason = reason;
+  if (event.attempts === 2) snapshot.attempts = 2;
   return snapshot;
 }
 

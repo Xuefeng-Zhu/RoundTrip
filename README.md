@@ -131,3 +131,15 @@ ROUNDTRIP_SONAR_PROJECT=Xuefeng-Zhu_RoundTrip node src/cli.mjs demo --out runs/g
 - These are controlled tests on synthetic orders. No merchant data or upstream changes are involved. A local round trip cannot guarantee how every spreadsheet client will display or edit a workbook.
 
 Built for [Night Shift](https://www.wemakedevs.org/hackathons/nightshift). [MIT license](LICENSE).
+
+## Review interruptions
+
+Both reviews log a limited reason code. HTTP 402 means **payment-required**. Check Nexus plan coverage for the entire shift before starting. A 401 or 403 indicates an access problem. RoundTrip makes one extra attempt for temporary network errors, timeouts, rate limits and selected server errors, waiting 1–10 seconds. A longer Retry-After ends the check. An answer that conflicts with the measurements remains unconfirmed. Final review failures still block the export.
+
+For the [December 23 edition](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/), download its [original report](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/report.json). Preview the missing reviews locally with Node 24 and the project dependencies installed.
+
+```sh
+node examples/recheck-1d40d65.mjs report.json
+```
+
+After Nexus access is restored, adding `--live` spends inference credits and prints a **separate retrospective** for hours 5 and 6 and the ambiguous final review. The command checks the published file digest before sending aggregate summaries, uses the Sonar status recorded during the run, and skips hour 2 because its answer conflicted with the measurements. It never updates the original log, publication or blocked verdict.
