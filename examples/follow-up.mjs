@@ -105,7 +105,7 @@ async function main() {
   const archive = join(evidence, IDENTITY.dir);
   assert(lstatSync(evidence).isDirectory() && lstatSync(archive).isDirectory());
   const edition = read(archive, "edition.json");
-  // Pin the final edition.json bytes here before publication.
+  assert.equal(createHash("sha256").update(edition).digest("hex"), "2492a6edb7782a3fb3c1d1743bc47e7b92be534d9a28216746dd2f2a7fcfb121");
   const bundle = followBundle(JSON.parse(edition));
   const retail = read(evidence, "retail.json");
   assert.equal(createHash("sha256").update(retail).digest("hex"), RETAIL);
