@@ -70,12 +70,13 @@ function fieldNotes(retail) {
 
 function dispatches() {
   return `<article class="dispatch"><p class="kicker">Engineering / The handoff</p>
-    <h2>Tests passed. Omega still blocked PR #5.</h2>
-    <div class="columns"><div><p>At <a href="${repo}/commit/79fa99c"><code>79fa99c</code></a>, Sonar flagged Git’s inherited PATH. An operator started the repair. Omega delegated it to Tirion, which fixed the path. All 114 tests passed and the fresh gate returned OK.</p>
+    <h2>Two blocked PRs. Two ways to start a repair.</h2>
+    <div class="columns"><div><h3>PR #5 · Manual start</h3><p>Tests passed at <a href="${repo}/commit/79fa99c"><code>79fa99c</code></a>. Sonar flagged Git’s inherited PATH. Omega blocked the merge. An operator started the repair. Omega delegated it to Tirion, which fixed the path. All 114 tests passed and the fresh gate returned OK.</p>
     <p><a href="${repo}/pull/5">PR #5</a> · <a href="${repo}/actions/runs/51256684308/job/158328738454">Job log</a> · <a href="${repo}/blob/main/evidence/pr5-repair.json">Repair receipt</a></p></div>
-    <div><h3>What changed since</h3><p>An operator can now launch <code>watch:pr</code>. On ERROR the watcher can dispatch a repair automatically. It never auto-merges.</p></div></div></article>
+    <div><h3><a href="${repo}/pull/6">PR #6</a> · Automatic handoff</h3><p>An operator launched <code>watch:pr</code>. Sonar flagged two implicit sorts (S2871). <a href="${repo}/actions/runs/51265208020/job/158356542646">Omega blocked the merge</a>. On ERROR the watcher <a href="${repo}/blob/main/evidence/shift-build/sonar-a.json">called Tirion once</a>. After review and 150 passing tests, the operator <a href="${repo}/commit/6088a6f61735b6401a1d8a1d769d9e497857dbf1">pushed an explicit comparator</a>.</p>
+    <p><a href="${repo}/runs/158358284101">Sonar passed</a> · <a href="${repo}/actions/runs/51265628174/job/158357924846">Omega OK</a> · Human review required</p></div></div></article>
     <aside><div class="strap">From the archive <span>Earlier issue · 1d40d65</span></div>
-    <p>The video follows the earlier run, not this shift. <a href="https://www.youtube.com/watch?v=4mLEtn92Elo&amp;t=68s">At 1:08 it shows PR #5</a>. Claude Opus 5.5 via Kiro CLI made three retrospective decisions: CONTINUE for hour 5, CONTINUE for hour 6 and INSPECT_POLICY on final review. Hour 2 remained disputed. The export from the original run of 18,377,216 orders stayed on hold. <a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement">Read the supplement</a></p></aside>`;
+    <p>The video follows the earlier run. <a href="https://www.youtube.com/watch?v=4mLEtn92Elo&amp;t=68s">At 1:08 it shows PR #5</a>. Claude Opus 5.5 via Kiro CLI returned CONTINUE for hour 5, CONTINUE for hour 6 and INSPECT_POLICY on final review. Hour 2 remained disputed. The export from the original run of 18,377,216 orders stayed on hold. <a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement">Read the supplement</a></p></aside>`;
 }
 
 export function renderFollow(report, retail, { preview = false } = {}) {

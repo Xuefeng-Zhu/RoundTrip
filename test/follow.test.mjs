@@ -55,8 +55,27 @@ test("the video and three retrospective decisions belong to the earlier run", ()
   const html = renderFollow(report, retail);
   assert.match(html, /video follows the earlier run/);
   assert.match(html, /&amp;t=68s">At 1:08 it shows PR #5/);
-  assert.match(html, /Claude Opus 5\.5 via Kiro CLI made three retrospective decisions: CONTINUE for hour 5, CONTINUE for hour 6 and INSPECT_POLICY on final review/);
+  assert.match(html, /Claude Opus 5\.5 via Kiro CLI returned CONTINUE for hour 5, CONTINUE for hour 6 and INSPECT_POLICY on final review/);
   assert.match(html, /Hour 2 remained disputed\. The export from the original run of 18,377,216 orders stayed on hold/);
+});
+
+test("PR #5 started manually and PR #6 handed off automatically after launch", () => {
+  const html = renderFollow(report, retail);
+  assert.match(html, /PR #5 · Manual start/);
+  assert.match(html, /PR #6<\/a> · Automatic handoff/);
+  assert.match(html, /An operator launched <code>watch:pr<\/code>/);
+  assert.match(html, /two implicit sorts \(S2871\)/);
+  assert.match(html, /On ERROR the watcher <a [^>]+>called Tirion once<\/a>/);
+  assert.match(html, /After review and 150 passing tests, the operator/);
+  assert.match(html, /Human review required/);
+  for (const path of [
+    "pull/6",
+    "actions/runs/51265208020/job/158356542646",
+    "blob/main/evidence/shift-build/sonar-a.json",
+    "commit/6088a6f61735b6401a1d8a1d769d9e497857dbf1",
+    "runs/158358284101",
+    "actions/runs/51265628174/job/158357924846",
+  ]) assert.ok(html.includes(`href="https://github.com/Xuefeng-Zhu/RoundTrip/${path}"`), path);
 });
 
 test("an empty review log needs a clearly marked preview", () => {
