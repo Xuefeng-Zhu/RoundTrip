@@ -12,7 +12,8 @@ All times are UTC on 23 December 2026. Order counts are cumulative across the sh
 
 | Event | UTC | Orders processed | Action |
 |---|---|---:|---|
-| Started | 06:00:44.023Z | 0 | Start sweep |
+| Started | 06:00:44.023Z | 0 | Start workflow |
+| Sweep started | 06:00:58.416Z | 0 | Start batch checks |
 | Hour 1 | 07:01:04.245Z | 2,957,312 | `CONTINUE` |
 | Hour 2 | 08:01:06.474Z | 6,187,520 | `CONTINUE` |
 | Hour 3 | 09:01:03.490Z | 9,428,480 | `CONTINUE` |
@@ -40,7 +41,7 @@ The event stream includes 38,469 batches with consecutive unique seeds 1000–39
 - **Sonar code gate** [OK](https://sonarcloud.io/api/qualitygates/project_status?analysisId=5376cefb-110a-4b34-87d7-ac935017a6ba) · analysis ID `5376cefb-110a-4b34-87d7-ac935017a6ba`
 - **Records** [run.json](https://xuefeng-zhu.github.io/RoundTrip/follow-up/run.json) · [report.json](https://xuefeng-zhu.github.io/RoundTrip/follow-up/report.json) · [edition.json](https://xuefeng-zhu.github.io/RoundTrip/follow-up/edition.json) · [original.csv](https://xuefeng-zhu.github.io/RoundTrip/follow-up/original.csv) · [proposed-policy.json](https://xuefeng-zhu.github.io/RoundTrip/follow-up/proposed-policy.json)
 
-From a full checkout with the sprint branch merged, run `npm run follow-up` using Node 24. No dependency installation is required.
+From a full Git clone checked out at the sprint release, run `npm run follow-up` using Node 24. No dependency installation is required.
 
 Verify the download against the compressed SHA-256 digest, then decompress it and compare the full event stream against the raw digest.
 
