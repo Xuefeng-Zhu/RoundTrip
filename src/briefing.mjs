@@ -1,4 +1,4 @@
-import { reviewLabel } from "./review.mjs";
+import { reviewLabel, runtimeLabel } from "./review.mjs";
 // Morning report handover for data engineers. Every dynamic value is escaped.
 const ESC = {
   "&": "&amp;",
@@ -341,7 +341,7 @@ function footerMarkup(r) {
   const gate = obj(r.gate);
   const mode =
     r.mode === "live"
-      ? "live Omega + Tirion"
+      ? runtimeLabel(r, "live Omega + Tirion")
       : r.mode === "offline"
         ? "offline"
         : has(r.mode)

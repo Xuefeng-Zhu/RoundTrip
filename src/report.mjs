@@ -1,6 +1,8 @@
 // Compact offline single-file HTML morning report for RoundTrip.
 // render(report, events) -> standalone HTML string (inline CSS/JS/SVG, no remote assets).
 
+import { runtimeLabel } from "./review.mjs";
+
 const ESC = {
   "&": "&amp;",
   "<": "&lt;",
@@ -434,7 +436,7 @@ export function render(report, events) {
     <h1>Morning report</h1>
     <div class="meta">
       <span class="ts">${esc(started)}${ended ? ` · ${esc(ended)}` : ""}</span>
-      <span class="badge">${esc(r.source)} · ${esc(show(r.mode))}</span>
+      <span class="badge">${esc(r.source)} · ${esc(runtimeLabel(r, show(r.mode)))}</span>
       <span class="badge ${tone(gate)}">SonarQube · ${esc(show(gate))}</span>
       <span class="badge ${tone(r.verdict)}">Result · ${esc(show(r.verdict).replaceAll("_", " "))}</span>
     </div>
