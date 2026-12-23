@@ -11,11 +11,14 @@
   "scripts": {
     "test": "node --test",
     "develop": "node src/develop.mjs",
+    "watch:pr": "\"$npm_node_execpath\" src/watch-pr.mjs",
     "demo": "node src/cli.mjs demo",
     "compare": "node src/cli.mjs demo --adapter all",
     "shift": "node src/cli.mjs shift --out runs/night --minutes 370 --live",
     "morning": "npm run morning:latest && node examples/morning.mjs",
+    "follow-up": "node examples/follow-up.mjs",
     "judge": "node examples/judge.mjs",
+    "judge:all": "node examples/inspection.mjs",
     "morning:latest": "node examples/verify-night.mjs && node examples/latest.mjs"
   },
   "dependencies": {

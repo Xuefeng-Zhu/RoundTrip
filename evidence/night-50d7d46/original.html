@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoundTrip Morning report</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#1c2228;background:white;font:16px/1.48 "Helvetica Neue",Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{max-width:960px;margin:0 auto;padding:30px 36px;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:16px;border-bottom:2px solid #202327;padding-bottom:10px;color:#515760;font-size:14px}
+header strong{font-size:18px;letter-spacing:-.65px;color:#202327}
+header time{margin-left:auto}
+button{padding:0;border:0;background:none;font:inherit;color:#164ca2;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+h1,h2,p{margin:0}
+h1{margin:26px 0 6px;font-size:36px;line-height:1.12;font-weight:650;letter-spacing:-1.25px}
+p.lead{font:20px/1.42 Georgia,"Times New Roman",serif;max-width:74ch}
+h2{font-size:18px;line-height:1.3;letter-spacing:-.35px;font-weight:650;margin-bottom:4px}
+section{margin-top:24px}
+section p{font-size:15px}
+.decision{padding-left:16px;border-left:3px solid #2453aa;margin:20px 0 28px}
+.decision h2{color:#184894}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.4;margin-top:11px}
+th,td{text-align:left;border-bottom:1px solid #dfe2e5;padding:6px 12px 6px 0;font-weight:400;vertical-align:baseline}
+thead th{font-size:13px;color:#4e555c;border-color:#818990;font-weight:500;white-space:nowrap}
+td:last-child,th:last-child{padding-right:0}
+code,footer{font:13px/1.5 "SFMono-Regular",Menlo,Consolas,monospace}
+mark{background:#ffecac;color:#322405;font-weight:bold}
+td i{font-size:14px;color:#555d66}
+.note{margin-top:8px;color:#49515a;font-size:14px}
+.totals :is(td,th):not(:first-child){text-align:right}
+summary{cursor:pointer;color:#184894;font-size:14px;padding:11px 0 2px}
+ol{margin:4px 0 0;padding-left:20px;font-size:14px}
+li{padding:2px 0}
+footer{margin-top:22px;border-top:1px solid #888f99;padding-top:10px;color:#535b64;font-size:12px;line-height:1.7}
+@media screen and (max-width:840px){
+main{padding:20px}
+header{flex-wrap:wrap;gap:4px 12px}
+header time{margin-left:auto}
+h1{font-size:30px;margin-top:22px}
+p.lead{font-size:18px}
+table,tbody,tr,td,th{display:block}
+thead{display:none}
+tr{border-top:1px solid #aab1b7;padding:7px 0 9px}
+td,th{border:none;padding:2px 0}
+th{font-weight:600}
+td{display:flex;justify-content:space-between;gap:6px;text-align:right}
+td:before{content:attr(data-label);color:#535b64;text-align:left;font-size:13px}
+code{font-size:12px}
+}
+@media screen and (max-width:480px){
+header time{margin:0;width:76%;font-size:13px}
+button{margin-left:auto}
+}
+@media print{
+@page{size:A4;margin:14mm}
+main{padding:0}
+button{display:none}
+h1{font-size:28px;margin-top:18px}
+p.lead{font-size:17px}
+section,.decision{margin:15px 0}
+section p,summary,.note{font-size:13px}
+th,td{font-size:12px;padding:4px 5px 4px 0}
+code,footer{font-size:10.5px}
+thead th{font-size:11px}
+details::details-content{display:block;content-visibility:visible}
+ol{columns:2;font-size:11px}
+li{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+<header><strong>RoundTrip</strong> Morning report <time>23 December 2026</time><button onclick="window.print()">Print</button></header>
+<h1>Order export review</h1>
+<p class="lead">All three repaired exports matched the source on 19,696,128 generated orders.</p>
+<section class="decision"><h2>Should “NA” and “NULL” stay in the notes?</h2><p>Pandas treated both as missing. The proposed rule keeps them as written. Please confirm before applying it.</p></section>
+<section>
+<h2>What changed in the sample</h2>
+<p>ExcelJS and JavaScript JSON reduced 12 distinct IDs to 2. Reading IDs as text preserved every digit.</p>
+<table class="sample"><thead><tr><th>Pipeline</th><th>CSV row</th><th>Source</th><th>First export</th><th>After repair</th></tr></thead><tbody><tr><th scope="row">ExcelJS · order_id</th><td data-label="CSV row">2</td><td data-label="Source"><code>1234567890123456<mark>78</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345678</code></td></tr><tr><th scope="row">ExcelJS · order_id</th><td data-label="CSV row">3</td><td data-label="Source"><code>1234567890123456<mark>79</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345679</code></td></tr><tr><th scope="row">JavaScript JSON · order_id</th><td data-label="CSV row">2</td><td data-label="Source"><code>1234567890123456<mark>78</mark></code></td><td data-label="First export"><code>1234567890123456<mark>80</mark></code></td><td data-label="After repair"><code>123456789012345678</code></td></tr><tr><th scope="row">Pandas · zip</th><td data-label="CSV row">2</td><td data-label="Source"><code>00501</code></td><td data-label="First export"><code>501</code></td><td data-label="After repair"><code>00501</code></td></tr><tr><th scope="row">Pandas · note</th><td data-label="CSV row">8</td><td data-label="Source"><code>NA</code></td><td data-label="First export"><em>missing</em></td><td data-label="After repair"><code>NA</code></td></tr><tr><th scope="row">Pandas · note</th><td data-label="CSV row">13</td><td data-label="Source"><code>NULL</code></td><td data-label="First export"><em>missing</em></td><td data-label="After repair"><code>NULL</code></td></tr></tbody></table>
+<p class="note">Reading every column as text broke the amount checks. Keep amounts numeric so totals still work.</p>
+</section>
+<section>
+<h2>Overnight verification</h2>
+<p>Run 06:00:58–12:10:58 UTC · 6h 10m elapsed · 38,469 batches.</p>
+<table class="totals"><thead><tr><th>Pipeline</th><th>Baseline findings</th><th>Lost IDs</th><th>Remaining after repair</th></tr></thead><tbody><tr><th scope="row">ExcelJS</th><td data-label="Baseline findings">53,001,105</td><td data-label="Lost IDs">10,326,162</td><td data-label="Remaining after repair">0</td></tr><tr><th scope="row">JavaScript JSON</th><td data-label="Baseline findings">30,022,290</td><td data-label="Lost IDs">10,326,162</td><td data-label="Remaining after repair">0</td></tr><tr><th scope="row">Pandas</th><td data-label="Baseline findings">21,337,472</td><td data-label="Lost IDs">0</td><td data-label="Remaining after repair">0</td></tr></tbody></table>
+<details><summary>6 of 6 hourly reviews recommended continuing.</summary><ol><li><time datetime="2026-12-23T07:01:04.245Z">07:01:04 UTC</time> · 2,957,312 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-23T08:01:06.474Z">08:01:06 UTC</time> · 6,187,520 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-23T09:01:03.490Z">09:01:03 UTC</time> · 9,428,480 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-23T10:01:04.295Z">10:01:04 UTC</time> · 12,665,344 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-23T11:01:02.486Z">11:01:02 UTC</time> · 15,911,936 orders · <strong>CONTINUE</strong></li><li><time datetime="2026-12-23T12:01:04.593Z">12:01:04 UTC</time> · 19,162,624 orders · <strong>CONTINUE</strong></li></ol></details>
+</section>
+<footer>live Omega + Tirion CLI · chatgpt · gpt-6.3-astra · synthetic CSV · needs review · INSPECT_POLICY<br>Sonar OK · 50d7d46d5bab · 5376cefb-110a-4b34-87d7-ac935017a6ba · run-mxzq4xyv-4c5902e1</footer>
+</main>
+</body>
+</html>
