@@ -88,6 +88,40 @@ test("require full, nonempty linear history and exact merge shape", () => {
   assert.throws(() => audit([], f.run), /Full clone/);
 });
 
+test("accept variable edit counts only when every attempt succeeded", () => {
+  const valid = fixture();
+  for (const [receipt, count] of [[valid.watch, 1], [valid.retail, 2], [valid.repair, 7]]) {
+    Object.assign(receipt.worker, { attempted: count, succeeded: count });
+  }
+  assert.equal(audit([], valid.run).receipts, 3);
+
+  const unsafe = Number.MAX_SAFE_INTEGER + 1;
+  for (const [attempted, succeeded] of [[2, 1], [1, 2], [0, 0], [-1, -1], [unsafe, unsafe], [1.5, 1.5], [1, "1"]]) {
+    const f = fixture();
+    Object.assign(f.repair.worker, { attempted, succeeded });
+    assert.throws(() => audit([], f.run), /Invalid Tirion/);
+  }
+});
+
+test("only the prior shift's original HTML report may be added as non-executable evidence", () => {
+  const report = "evidence/night-50d7d46/original.html";
+  const valid = fixture();
+  valid.later += added(report, 9);
+  assert.deepEqual(audit([], valid.run), { commits: 2, receipts: 3, filesChecked: 3, tip });
+
+  for (const change of [
+    added("evidence/night-50d7d46/other.html", 9),
+    added("evidence/other/original.html", 9),
+    added(report, 9).replace("100644", "120000"),
+    added(report, 9).replace("100644", "100755"),
+    `:100644 100644 ${id(8)} ${id(9)} M\0${report}\0`,
+  ]) {
+    const f = fixture();
+    f.later += change;
+    assert.throws(() => audit([], f.run), /Unexpected evidence|Unsupported change|Evidence must be new/);
+  }
+});
+
 test("reject incomplete or inconsistent worker and outcome metadata", () => {
   for (const change of [{ revision: base }, { outcome: "blocked" }, { patchSha256: "bad" },
     { gate: "OK" }, { validation: undefined }, { number: "0" }, { files: [] },

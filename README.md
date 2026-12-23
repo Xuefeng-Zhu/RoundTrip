@@ -7,7 +7,7 @@ RoundTrip checks whether a transformation silently changes your data. One CSV tr
 | What to see | Where to look |
 | --- | --- |
 | English demo, 2:40 | [Watch from the start](https://www.youtube.com/watch?v=4mLEtn92Elo) · [Restart at 0:49](https://www.youtube.com/watch?v=4mLEtn92Elo&t=49s) · [PR #5 replay at 1:08](https://www.youtube.com/watch?v=4mLEtn92Elo&t=68s) |
-| PR #5 repair | [Failed Omega check](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/51256684308/job/158328738454) · [Repair patch](evidence/pr5-repair.patch) · [Receipt](evidence/pr5-repair.json) · [Build handoffs](evidence/sprint.md) |
+| PR #5 repair | [Failed Omega check](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/51256684308/job/158328738454) · [Repair patch](https://github.com/Xuefeng-Zhu/RoundTrip/commit/069f4cb255b581b33954ae43a0b160bac844e4ee) · [Receipt](evidence/pr5-repair.json) · [Build handoffs](evidence/sprint.md) |
 | Real unit prices | [Retail receipt](evidence/retail.json) · [Reproduce the study](examples/retail.md) |
 | Earlier issue in the video, `1d40d65` | [December 23 newspaper](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/) · [Independent supplement](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement) · [35,922 events in 6h10](https://github.com/Xuefeng-Zhu/RoundTrip/tree/gh-pages/runs/1d40d65) · [Older paper](https://xuefeng-zhu.github.io/RoundTrip/post/9f4edb5/) |
 | Check it yourself | [Pull the plug with `npm run judge`](#reproduce-on-node-24-macos-or-linux) · [SonarQube Cloud on main](https://sonarcloud.io/dashboard?id=Xuefeng-Zhu_RoundTrip) · [Local PR watch](#watch-an-open-pr) |
@@ -59,6 +59,10 @@ These are measured findings on synthetic data. A single row can have multiple fi
 - **Run.** Runs are offline by default. With `--live`, Fireworks Nexus Auto is the default. Setting `ROUNDTRIP_CREW=tirion` opts into [read-only Tirion with signed-in ChatGPT](#signed-in-tirion-runtime). Omega passes Scout’s diagnosis to Tirion, validates the proposed types, writes the exports and compares them with the original CSV. [Recovery evidence](evidence/adapters.jsonl) shows a separate short run resuming at verification after a process kill.
 - **Review.** On pull requests to main, [CI](.github/workflows/checks.yml) calls the [Omega PR workflow](src/pr-gate.mjs). It checks the public SonarQube Cloud result for the PR number, base and exact head SHA. An error, invalid response or timeout fails the job. A passing result requests human review. This read-only gate needs no secrets in CI. It never starts a repair. A separate GitHub ruleset on main requires a PR, PR acceptance, the SonarCloud analysis and this Omega check before merge.
 
+### Sprint provenance
+
+Run `node examples/receipts.mjs` from a full Git checkout of this sprint’s release, not the earlier PR #5. The audit matches each committed source change to an unsigned worker receipt by checking the file’s SHA-256 hashes before and after the edit (`null` before an addition). This checks content consistency, not signer identity, worker execution or GitHub enforcement.
+
 ### Watch an open PR
 
 An operator must start [the watcher](src/watch-pr.mjs) locally for each commit. Starting it authorizes one repair attempt for the named scope. It is not a background service or part of a data run.
@@ -73,7 +77,7 @@ npm run --silent watch:pr -- <number> <file ...> > ../repair.patch 2> ../receipt
 
 1. Omega checks the GitHub PR branch and exact head SHA against local HEAD before and after polling public Sonar. It matches the PR number, `main` base and target if present, and full SHA. It polls up to 18 times, 20 seconds apart. Only `OK` exits 0 and requests human review without a patch. Invalid, stale or unavailable results cannot authorize a repair.
 2. On `ERROR`, [the repair step](src/develop.mjs) rechecks the gate before and after validating the unresolved Sonar rules, files and line numbers. It automatically hands the findings to Tirion once in a temporary copy of committed source. Manual and watched repairs share a local claim per PR and SHA under the Git directory’s `roundtrip-repairs`. An optional `ROUNDTRIP_REPAIR_DIR` must name a dedicated, private, owner-controlled absolute directory outside the checkout. A failed worker still consumes the claim.
-3. The watcher checks scope, file and patch hashes and `git apply --check`, then rechecks GitHub and local HEAD before releasing a patch. **Every `ERROR` stays blocked and exits 1**, even when `receipt.json` says validation passed. The receipt records the outcome on stderr. Only a validated proposal goes to stdout. The watcher never executes or applies the patch, edits the checkout, approves or merges.
+3. The watcher checks scope, file and patch hashes and `git apply --check`. Omega also checks changed `.js` and `.mjs` files as modules with `node --check` and parses `package.json` if changed. These syntax-only checks never execute patch data. The watcher then rechecks GitHub and local HEAD before releasing a patch. **Every `ERROR` stays blocked and exits 1**, even when `receipt.json` says validation passed. The receipt records the outcome on stderr. Only a validated proposal goes to stdout. The watcher never executes or applies the patch, edits the checkout, approves or merges.
 4. A reviewer inspects the patch and receipt. The operator applies only approved edits, runs `npm test -- --test-concurrency=2` with the [full test setup](#compare-the-pipelines), then commits and pushes the reviewed diff if tests pass. Start a fresh watch for the new exact SHA. Require all branch checks and PR acceptance before merge.
 
 ## Compare the pipelines

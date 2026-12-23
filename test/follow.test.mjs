@@ -36,6 +36,29 @@ test("shared orders, findings and review decisions stay separate", () => {
   assert.doesNotMatch(html, /98,?765|3,702|The numbers match/);
 });
 
+test("the lead explains the collision and the data owner's hold", () => {
+  const html = renderFollow(report, retail);
+  assert.match(html, /18-digit order IDs ending in …678 and …679 both read back as …680/);
+  assert.match(html, /IDs and ZIP codes as text and amounts as numbers/);
+  assert.match(html, /HELD<\/strong> for the data owner/);
+  assert.match(html, /Findings count differences, not unique orders/);
+});
+
+test("the code gate links to one encoded analysis and the independent run links to its commit", () => {
+  const html = renderFollow({ ...report, gate: { ...report.gate, analysisId: 'a/b &"#' } }, retail);
+  assert.ok(html.includes('href="https://sonarcloud.io/api/qualitygates/project_status?analysisId=a%2Fb%20%26%22%23">a/b &amp;&quot;#</a>'));
+  assert.ok(html.includes('href="https://github.com/Xuefeng-Zhu/RoundTrip/commit/50d7d46">50d7d46</a>'));
+  assert.match(html, /Final review <strong>INSPECT_POLICY/);
+});
+
+test("the video and three retrospective decisions belong to the earlier run", () => {
+  const html = renderFollow(report, retail);
+  assert.match(html, /video follows the earlier run/);
+  assert.match(html, /&amp;t=68s">At 1:08 it shows PR #5/);
+  assert.match(html, /Kiro Opus 5\.5 made three retrospective decisions, returning CONTINUE for hours 5 and 6 and INSPECT_POLICY on final review/);
+  assert.match(html, /Hour 2 remained disputed\. The earlier run stayed blocked/);
+});
+
 test("an empty review log needs a clearly marked preview", () => {
   const empty = { ...report, hourlyReviews: [] };
   assert.throws(() => renderFollow(empty, retail), /hourly reviews/);
@@ -58,7 +81,9 @@ test("report and workbook text cannot introduce markup", () => {
 test("sources and both handoffs work without a script", () => {
   const html = renderFollow(report, retail);
   for (const file of ["original.csv", "proposed-policy.json", "report.json", "retail.json",
-    "RoundTrip.pdf", "events.jsonl.gz"]) assert.ok(html.includes(`href="./${file}"`), file);
+    "run.json", "events.jsonl.gz"]) assert.ok(html.includes(`href="./${file}"`), file);
+  assert.ok(html.includes('href="https://xuefeng-zhu.github.io/RoundTrip/follow-up/RoundTrip.pdf">PDF edition</a>'));
+  assert.ok(html.includes('href="https://xuefeng-zhu.github.io/RoundTrip/follow-up/">https://xuefeng-zhu.github.io/RoundTrip/follow-up/</a>'));
   assert.ok(html.includes('href="https://doi.org/10.24432/C5BW33"'));
   assert.ok(html.includes('href="https://github.com/Xuefeng-Zhu/RoundTrip/pull/5"'));
   const notes = Array.from(html.matchAll(/href="data:text\/plain;charset=utf-8,([^"]+)"/g),

@@ -5,6 +5,7 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, c => entities[c]);
 const count = value => esc(value.toLocaleString("en-US"));
 const asset = (name, mime) => `data:${mime};base64,${readFileSync(new URL(name, import.meta.url)).toString("base64")}`;
 const repo = "https://github.com/Xuefeng-Zhu/RoundTrip";
+const edition = "https://xuefeng-zhu.github.io/RoundTrip/follow-up/";
 const notes = [[8, "…684", "NA"], [12, "…688", "empty field"], [13, "…689", "NULL"]];
 
 function duration(ms) {
@@ -21,11 +22,12 @@ function ledger({ shift, hourlyReviews, gate, verdict, reviewerAction }) {
       const a = shift.perAdapter[id];
       return `<tr><th scope="row">${name}</th><td>${count(a.baselineFindings)}</td><td>${count(a.remaining)}</td></tr>`;
     }).join("")}</tbody></table>
-    <p>Sonar code gate <strong>${esc(gate.status)}</strong> · Analysis ${esc(gate.analysisId)}. The gate checks code, not export policy.</p></section>
+    <p>All three adapters checked the same orders. Findings count differences, not unique orders. After repair, ${count(shift.remaining)} remained.</p>
+    <p>Sonar code gate <strong>${esc(gate.status)}</strong> · Analysis <a href="https://sonarcloud.io/api/qualitygates/project_status?analysisId=${esc(encodeURIComponent(gate.analysisId))}">${esc(gate.analysisId)}</a>. The gate checks code, not export policy.</p></section>
     <section><h2>Hourly reviews</h2>
     ${hourlyReviews.length ? `<table><thead><tr><th>Hour</th><th>UTC</th><th>Orders</th><th>Action</th></tr></thead>
     <tbody>${hourlyReviews.map(r => `<tr><th scope="row">${count(r.hour)}</th><td>${esc(r.ts.slice(11, -1))}</td><td>${count(r.orders)}</td><td>${esc(r.review)}${r.reason ? ` · ${esc(r.reason)}` : ""}</td></tr>`).join("")}</tbody></table>` : "<p>No hourly reviews recorded yet.</p>"}
-    <p>Terminal action <strong>${esc(reviewerAction)}</strong> · Verdict <strong>${esc(verdict)}</strong></p></section>
+    <p>Final review <strong>${esc(reviewerAction)}</strong> · Verdict <strong>${esc(verdict)}</strong></p></section>
   </div>`;
 }
 
@@ -69,11 +71,11 @@ function fieldNotes(retail) {
 function dispatches() {
   return `<article class="dispatch"><p class="kicker">Engineering / The handoff</p>
     <h2>Tests passed. Omega still blocked PR #5.</h2>
-    <div class="columns"><div><p>At <code>79fa99c</code>, Sonar flagged Git’s inherited PATH. An operator started the repair. Omega delegated it to Tirion, which fixed the path. All 114 tests passed and the fresh gate returned OK.</p>
+    <div class="columns"><div><p>At <a href="${repo}/commit/79fa99c"><code>79fa99c</code></a>, Sonar flagged Git’s inherited PATH. An operator started the repair. Omega delegated it to Tirion, which fixed the path. All 114 tests passed and the fresh gate returned OK.</p>
     <p><a href="${repo}/pull/5">PR #5</a> · <a href="${repo}/actions/runs/51256684308/job/158328738454">Job log</a> · <a href="${repo}/blob/main/evidence/pr5-repair.json">Repair receipt</a></p></div>
     <div><h3>What changed since</h3><p>An operator can now launch <code>watch:pr</code>. On ERROR the watcher can dispatch a repair automatically. It never auto-merges.</p></div></div></article>
     <aside><div class="strap">From the archive <span>Earlier issue · 1d40d65</span></div>
-    <p>The <a href="https://www.youtube.com/watch?v=4mLEtn92Elo&amp;t=68s">video shows the earlier issue</a>, not this shift. That run ended blocked after 18,377,216 orders. Two later Kiro reviews, CONTINUE and INSPECT_POLICY, did not lift the hold. <a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement">Read the supplement</a></p></aside>`;
+    <p>The video follows the earlier run, not this shift. <a href="https://www.youtube.com/watch?v=4mLEtn92Elo&amp;t=68s">At 1:08 it shows PR #5</a>. Kiro Opus 5.5 made three retrospective decisions, returning CONTINUE for hours 5 and 6 and INSPECT_POLICY on final review. Hour 2 remained disputed. The earlier run stayed blocked after 18,377,216 orders. <a href="https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement">Read the supplement</a></p></aside>`;
 }
 
 export function renderFollow(report, retail, { preview = false } = {}) {
@@ -89,17 +91,19 @@ export function renderFollow(report, retail, { preview = false } = {}) {
 ${readFileSync(new URL("follow.css", import.meta.url), "utf8")}
 </style></head><body><main>
 <div class="page">${banner}
-<nav aria-label="Edition sources"><a href="./RoundTrip.pdf">PDF edition</a><a href="./events.jsonl.gz">Raw events.jsonl.gz</a><a href="${repo}/tree/gh-pages/runs/50d7d46">Run archive</a><a href="${repo}">Project repo</a></nav>
+<nav aria-label="Edition sources"><a href="${edition}RoundTrip.pdf">PDF edition</a><a href="./events.jsonl.gz">Raw events.jsonl.gz</a><a href="${repo}/tree/gh-pages/runs/50d7d46">Run archive</a><a href="${repo}">Project repo</a></nav>
 <header><div class="mast">The RoundTrip Post</div>
 <div class="strap">December 23, 2026 <span>Follow-up Edition · 50d7d46</span></div></header>
-<div class="summary"><div><strong>${count(shift.orders)}</strong> shared synthetic orders</div><div><strong>HELD</strong> pending review</div></div>
+<div class="summary"><div><strong>${count(shift.orders)}</strong> shared synthetic orders</div><div><strong>HELD</strong> for the data owner</div></div>
 <div class="lead"><div><h1>${headline}</h1>
-<p class="standfirst">All three adapters ran the same orders. After repair, ${count(shift.remaining)} findings remained. Only the data owner can say what counts as a missing note.</p></div>
+<p class="standfirst">When converted to numbers, two 18-digit order IDs ending in …678 and …679 both read back as …680.</p>
+<p>Keep IDs and ZIP codes as text and amounts as numbers. The export is pending review by the data owner.</p></div>
 <img src="${asset("press.svg", "image/svg+xml")}" width="640" height="359" alt="Engraving of a printing press"></div>
-<p class="credit">New Tirion shift · Signed-in ChatGPT without Nexus · ${esc(runtime.crew)} / ${esc(runtime.providerProfile)} / ${esc(runtime.model)}<br>
+${ledger(report)}${decision(report)}
+<footer class="credit provenance"><strong>Independent Tirion run</strong> · Signed-in ChatGPT without Nexus · ${esc(runtime.crew)} / ${esc(runtime.providerProfile)} / ${esc(runtime.model)}<br>
 ${esc(report.startedAt)} – ${esc(report.endedAt)} UTC · ${esc(duration(shift.elapsedMs))} · ${count(shift.batches)} batches<br>
-Run ${esc(report.runId)} · Revision ${esc(report.revision)}</p>
-${ledger(report)}${decision(report)}</div>
+Run ${esc(report.runId)} · <a href="./run.json">Run settings</a> · Commit <a href="${repo}/commit/${esc(encodeURIComponent(report.revision))}">${esc(report.revision)}</a><br>
+Full online edition · <a href="${edition}">${edition}</a></footer></div>
 <div class="page">${banner}${fieldNotes(retail)}${dispatches()}</div>
 </main></body></html>`;
 }

@@ -47,14 +47,19 @@ blockquote { margin:1em 0; border-left:4px solid; padding-left:.7em; font-size:1
 .dispatch h2 { font-size:2em }
 aside { margin-top:2em }
 aside p { margin-top:1em }
+.provenance { display:block; border-top:0 }
+nav a, .desk footer a, label, .download, legend, .strap, .summary, th, td { overflow-wrap:normal }
 @media screen and (max-width:800px) {
+  nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:4px; padding:.4em 0 }
+  nav a, .desk footer a, label, input:checked + label + .download { display:flex; align-items:center; min-height:44px }
+  nav a { justify-content:center; text-align:center }
+  .desk footer { align-items:center; gap:4px 1em }
   .lead,.columns { grid-template-columns:1fr }
   .columns > :last-child { border:0; padding:0 }
   img { max-width:370px; justify-self:center }
   .summary strong { display:block }
   .ledger table { font-size:12px }
-  .ledger th:first-child { width:13% }
-  .ledger section:last-child th:last-child { width:35% }
+  .ledger th, .ledger td { padding-inline:.1em }
 }
 @page { size:A4 portrait; margin:0 }
 @media print {
@@ -73,7 +78,10 @@ aside p { margin-top:1em }
   .credit,table,.ledger p { font-size:8pt; line-height:1.25 }
   .credit { padding:.5em 0 }
   th,td { padding:.26em .15em }
+  .provenance { font-size:9pt; line-height:1.45; padding-top:3mm }
   .page + .page .credit { font-size:9pt }
+  aside { margin-top:1em; font-size:10.5pt }
+  aside p { margin-top:.6em }
   .kicker { margin:1.5em 0 .5em }
   article,aside,.desk,.ledger { break-inside:avoid }
 }

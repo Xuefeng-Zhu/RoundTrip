@@ -18,6 +18,7 @@
     "morning": "npm run morning:latest && node examples/morning.mjs",
     "follow-up": "node examples/follow-up.mjs",
     "judge": "node examples/judge.mjs",
+    "judge:all": "node examples/inspection.mjs",
     "morning:latest": "node examples/verify-night.mjs && node examples/latest.mjs"
   },
   "dependencies": {
