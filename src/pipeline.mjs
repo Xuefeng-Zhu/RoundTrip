@@ -1,4 +1,8 @@
-import { requestReview, reviewLabel, REVIEW_REASONS } from "./review.mjs";
+import {
+  requestReviewWithBackup,
+  reviewLabel,
+  REVIEW_REASONS,
+} from "./review.mjs";
 import { checkGate } from "./gate.mjs";
 import { createCrew, requestRepair } from "./agents.mjs";
 import { auditAdapter, excelAdapter } from "./adapters/index.mjs";
@@ -167,12 +171,17 @@ export function finalSummary(pipelines, shift, sonar) {
   };
 }
 
-export async function runFinalReview(summary, ask) {
-  const { output, reason, attempt } = await requestReview(ask, summary);
+export async function runFinalReview(summary, ask, backup) {
+  const { output, reason, attempt, trail } = await requestReviewWithBackup(
+    ask,
+    backup,
+    summary,
+  );
   // Only the explicitly offline path may omit a recommendation.
   const action = typeof output === "string" ? output.trim() : null;
   const decision = decideReview(summary, action, reason);
   if (attempt > 1) decision.review.attempts = attempt;
+  Object.assign(decision.review, trail);
   return decision;
 }
 
@@ -183,6 +192,7 @@ export function buildSteps({
   project,
   revision,
   adapters = [excelAdapter],
+  backup = null,
 }) {
   if (
     !adapters.length ||
@@ -285,7 +295,11 @@ export function buildSteps({
         const pipelines = previous.pipelines;
         const summary = finalSummary(pipelines, previous.shift, gate.status);
         const decision = live
-          ? await runFinalReview(summary, (input) => getCrew().review(input))
+          ? await runFinalReview(
+              summary,
+              (input) => getCrew().review(input),
+              backup,
+            )
           : decideReview(summary);
         const result = {
           ...decision,

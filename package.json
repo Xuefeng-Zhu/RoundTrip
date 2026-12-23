@@ -13,7 +13,9 @@
     "demo": "node src/cli.mjs demo",
     "compare": "node src/cli.mjs demo --adapter all",
     "shift": "node src/cli.mjs shift --out runs/night --minutes 370 --live",
-    "morning": "node examples/verify-night.mjs && node examples/morning.mjs"
+    "morning": "npm run morning:latest && node examples/morning.mjs",
+    "judge": "node examples/judge.mjs",
+    "morning:latest": "node examples/verify-night.mjs && node examples/latest.mjs"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.9.0",

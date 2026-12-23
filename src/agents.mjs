@@ -3,6 +3,7 @@ import { chmod, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createOmega, chatCompletionsModel } from "@future-agi/omega-core";
+import { isBackupModel } from "./review.mjs";
 
 const POLICY_KEYS = ["order_id", "zip", "amount", "note"];
 const TYPES = new Set(["text", "decimal"]);
@@ -34,6 +35,77 @@ const clip = (text) => {
   const value = text.trim();
   return value.length > 1600 ? value.slice(0, 1599) + "…" : value;
 };
+
+function textOf(content) {
+  const output = Array.isArray(content)
+    ? content
+        .filter((part) => part.type === "text")
+        .map((part) => part.text)
+        .join("")
+    : content;
+  if (typeof output === "string") return output;
+  return typeof output?.text === "string" ? output.text : "";
+}
+
+const askAgent = (app) => async (agentId, summary) => {
+  const result = await app.run(agentId, JSON.stringify(summary), {
+    signal: AbortSignal.timeout(90000),
+  });
+  const text = textOf(result.content);
+  if (!text.trim())
+    throw Object.assign(new Error("Agent returned no output"), {
+      code: "EMPTY_RESPONSE",
+    });
+  return clip(text);
+};
+
+// Nexus and the backup see exactly the same aggregate summary.
+const reviewWith = (ask) => (summary) =>
+  summary?.phase === "hourly"
+    ? ask("hourly-reviewer", hourlySummary(summary))
+    : ask("reviewer", summary);
+
+const OPENAI_BASE_URL = "https://api.openai.com/v1";
+const BACKUP_PROVIDER = "openai-backup";
+const backupAgent = (id, instructions) => ({
+  id,
+  name: id,
+  model: BACKUP_PROVIDER,
+  instructions,
+  tools: [],
+});
+const configError = (message) =>
+  Object.assign(new Error(message), { code: "BACKUP_CONFIG" });
+
+// Explicit opt-in: returns null unless ROUNDTRIP_BACKUP_MODEL is set.
+// Only reviews use it; Scout and repair stay on Nexus and Tirion.
+export function createBackupReviewer(env = process.env, overrides = {}) {
+  const model = env?.ROUNDTRIP_BACKUP_MODEL;
+  if (model === undefined || model === "") return null;
+  if (!isBackupModel(model))
+    throw configError("ROUNDTRIP_BACKUP_MODEL must be an OpenAI model id");
+  const apiKey = env.OPENAI_API_KEY;
+  if (typeof apiKey !== "string" || !apiKey.trim())
+    throw configError("OPENAI_API_KEY is required for the backup reviewer");
+  const createModel = overrides.createModel ?? chatCompletionsModel;
+  const createApp = overrides.createApp ?? createOmega;
+  const provider = createModel({
+    id: BACKUP_PROVIDER,
+    model,
+    baseUrl: OPENAI_BASE_URL,
+    apiKey,
+    retry: false,
+  });
+  const app = createApp({
+    providers: [provider],
+    agents: [
+      backupAgent("reviewer", REVIEWER),
+      backupAgent("hourly-reviewer", HOURLY_REVIEWER),
+    ],
+    maxTurns: 2,
+  });
+  return { model, ask: reviewWith(askAgent(app)) };
+}
 
 export function createCrew(env = process.env, overrides = {}) {
   const apiKey = env?.FIREWORKS_API_KEY;
@@ -77,29 +149,7 @@ export function createCrew(env = process.env, overrides = {}) {
     ],
     maxTurns: 2,
   });
-  const ask = async (agentId, summary) => {
-    const result = await app.run(agentId, JSON.stringify(summary), {
-      signal: AbortSignal.timeout(90000),
-    });
-    const content = result.content;
-    const output = Array.isArray(content)
-      ? content
-          .filter((part) => part.type === "text")
-          .map((part) => part.text)
-          .join("")
-      : content;
-    const text =
-      typeof output === "string"
-        ? output
-        : typeof output?.text === "string"
-          ? output.text
-          : "";
-    if (!text.trim())
-      throw Object.assign(new Error("Agent returned no output"), {
-        code: "EMPTY_RESPONSE",
-      });
-    return clip(text);
-  };
+  const ask = askAgent(app);
   return {
     diagnose: (summary) =>
       ask("scout", {
@@ -107,10 +157,7 @@ export function createCrew(env = process.env, overrides = {}) {
         responseFormat:
           "One sentence only under 300 characters, no headings, Markdown or tables.",
       }),
-    review: (summary) =>
-      summary?.phase === "hourly"
-        ? ask("hourly-reviewer", hourlySummary(summary))
-        : ask("reviewer", summary),
+    review: reviewWith(ask),
   };
 }
 

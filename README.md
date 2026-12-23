@@ -2,6 +2,35 @@
 
 RoundTrip checks whether a transformation silently changes your data. One CSV travels through ExcelJS, JavaScript JSON and Pandas. An Omega crew diagnoses the losses, asks Tirion for a constrained column policy and checks the repaired exports against the original values.
 
+## Start here, judges
+
+[December 23 newspaper](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/) · [Independent supplement](https://xuefeng-zhu.github.io/RoundTrip/1d40d65/#supplement) · [2:09 demo](https://www.youtube.com/watch?v=8H9BjWDKamg) · [Overnight log](https://github.com/Xuefeng-Zhu/RoundTrip/tree/gh-pages/runs/1d40d65) · [SonarQube](https://sonarcloud.io/dashboard?id=Xuefeng-Zhu_RoundTrip) · [Build handoffs](evidence/sprint.md)
+
+**18,377,216 synthetic orders. Zero remaining discrepancies. Export blocked.** On December 23 UTC, the verifier finished all 35,893 batches across three pipelines in 6 hours 10 minutes. The second hourly recommendation conflicted with the measurements. Hours 5 and 6 had no usable review and the final decision was unconfirmed. The [original machine report](evidence/night-1d40d65/report.json) still says blocked.
+
+The [later review](evidence/night-1d40d65/recheck.json) used Claude Opus 5.5 via Kiro CLI on three saved summaries. It returned CONTINUE twice and INSPECT_POLICY at the end. Hour 2 remains unresolved. A data owner must decide whether “NA”, a blank and “NULL” have different meanings.
+
+### Reproduce on Node 24 (macOS or Linux)
+
+```sh
+npm run morning:latest
+npm ci --ignore-scripts
+npm run judge
+```
+
+1. **Read the paper.** The first command works offline without installing anything. It checks all three logs, rebuilds the December 23 newspaper and its editorial supplement, and verifies the published HTML digest. Open **runs/latest/index.html**. Links to the PDF and older edition point online. Each new shift generates its own plain morning report. The designed edition and post-run review belong to the archived run only.
+2. **Pull the plug.** Once dependencies are installed, the judge command runs locally without Python, credentials or model calls. It kills its own worker with SIGKILL during an ExcelJS sweep and checks the resumed run. The [video at 0:49](https://www.youtube.com/watch?v=8H9BjWDKamg&t=49s) shows a [different short test](evidence/morning-recovery.jsonl) interrupted before verification. Neither kill occurred during the overnight run.
+
+| Start (UTC) | Revision | Shared orders | Hourly checks | Final decision |
+| --- | --- | ---: | --- | --- |
+| Dec 22, 19:21 | [1d40d65](evidence/night-1d40d65/) | 18,377,216 | 3 continue, 3 unconfirmed | Blocked |
+| Dec 22, 08:13 | [9f4edb5](evidence/night-9f4edb5/) | 16,381,440 | 6 continue | Inspect policy |
+| Dec 22, 00:16 | [79fda4e](evidence/night-79fda4e/) | 17,965,056 | 6 unconfirmed | Inspect policy |
+
+All dates are in 2026. Each pipeline checks the same orders. `npm run morning` also regenerates the [previous edition](evidence/night-9f4edb5/morning.pdf) as **runs/morning/morning.html**.
+
+## What changes in the sample
+
 | Pipeline | Example from the same 12 orders | Baseline findings | After repair |
 | --- | --- | ---: | ---: |
 | ExcelJS | Two different IDs ending in 678 and 679 become the same numeric cell value | 36 | 0 |
@@ -10,29 +39,11 @@ RoundTrip checks whether a transformation silently changes your data. One CSV tr
 
 These are measured findings on synthetic data. A single row can have multiple findings. The all-text control preserves identifiers but fails all 12 amount checks in each pipeline. The repaired amounts sum to 4,495.99.
 
-## Morning report · 22 December
-
-[One-page PDF](evidence/night-9f4edb5/morning.pdf) · [Run, logs and verification](evidence/night-9f4edb5/README.md) · [Build handoffs](evidence/build-handoffs.jsonl)
-
-**Should `NA` and `NULL` stay in the notes?** The proposed rule preserves both strings. A person who knows what the notes mean still needs to confirm that choice.
-
-In **6 hours 10 minutes**, each pipeline processed the same **16,381,440 synthetic orders**. All 31,995 batches passed the repair checks. Six hourly reviews recommended continuing. The final reviewer requested a policy check. These results belong to [revision 9f4edb5](https://github.com/Xuefeng-Zhu/RoundTrip/commit/9f4edb5dd3ebde3a9914fc3be85e0d8e1e257f85). The [previous run](evidence/night-79fda4e/README.md) had six unconfirmed reviews. We separated the hourly decisions from the final policy and Sonar review before the next run.
-
-[![Order export review with the two rounded IDs, the proposed notes policy and the three pipeline totals](evidence/night-9f4edb5/morning.png)](evidence/night-9f4edb5/morning.pdf)
-
-With Node.js 24, verify both archives and regenerate the current view of the December 22 run offline. Open **runs/morning/morning.html** and expand the hourly reviews. No credentials, dependencies or live model calls are required for this command.
-
-```sh
-npm run morning
-```
-
-Every new `shift` also writes its own `morning.html` alongside the detailed `report.html`. Keep these files private when running on your own data.
-
 ## How Omega and Tirion work together
 
 - **Build.** A local [Omega workflow](evidence/build.md) handed scoped changes to Tirion running on Fireworks Nexus Auto. Omega recorded the changed files and checked their syntax. The [handoff log](evidence/build-handoffs.jsonl) connects each session to the [Tirion edit record](evidence/tirion-build.json). Independent tests and review followed.
 - **Run.** Omega passes Scout’s diagnosis to Tirion, validates the proposed types, writes the exports and compares them with the original CSV. [Recovery evidence](evidence/adapters.jsonl) shows a separate short run resuming at verification after a process kill.
-- **Review.** On pull requests to main, [CI](.github/workflows/checks.yml) calls the [Omega PR workflow](src/pr-gate.mjs). It checks the public SonarQube Cloud result for the PR number, base and exact head SHA. An error, invalid response or timeout fails the job. A passing result requests human review. The job has read-only repository access and cannot merge or enforce branch protection.
+- **Review.** On pull requests to main, [CI](.github/workflows/checks.yml) calls the [Omega PR workflow](src/pr-gate.mjs). It checks the public SonarQube Cloud result for the PR number, base and exact head SHA. An error, invalid response or timeout fails the job. A passing result requests human review. This job is read-only. A separate GitHub ruleset on main requires a PR, PR acceptance, the SonarCloud analysis and this Omega check before merge.
 
 ## Compare the pipelines
 
@@ -127,7 +138,7 @@ ROUNDTRIP_SONAR_PROJECT=Xuefeng-Zhu_RoundTrip node src/cli.mjs demo --out runs/g
 - [Three-pipeline recovery log](evidence/adapters.jsonl) and [results](evidence/adapters.json) record a separate short live test on the adapter branch. After an actual SIGKILL, verification resumed without repeating Scout or Tirion. Each pipeline processed the same 6,144 generated orders across 12 batches with zero remaining discrepancies. Sonar was unchecked for this local test. The earlier long-running ExcelJS workflow and this test are distinct.
 
 - [Recovery log](evidence/recovery.jsonl) and [measured output](evidence/recovery.json) come from a short live run on synthetic data. A SIGKILL after repair was followed by a fresh process. Scan, Scout and repair each started once. The three-second sweep checked 22,528 orders in 44 batches, measured 11,812 lost distinct IDs in the default export and zero repaired discrepancies. The gate was unchecked.
-- [Tirion build record](evidence/tirion-build.json) lists successful patch operations by session from Tirion's JSONL stream. Raw prompts, transcripts, credentials and local paths are omitted. Tirion was the primary coding agent for the implementation. Codex coordinated the work, integrated modules, adjusted the checks and report, and performed independent acceptance.
+- [Tirion build record](evidence/tirion-build.json) lists successful patch operations by session from Tirion's JSONL stream. Raw prompts, transcripts, credentials and local paths are omitted. Tirion was the primary coding agent for the original implementation. Kiro CLI (Claude Opus 5.5) handled the retrospective and contributed the subsequent judge command, archive checks and reviewer fallback. Codex coordinated the work, integrated modules, adjusted the checks and report, and performed independent acceptance.
 - These are controlled tests on synthetic orders. No merchant data or upstream changes are involved. A local round trip cannot guarantee how every spreadsheet client will display or edit a workbook.
 
 Built for [Night Shift](https://www.wemakedevs.org/hackathons/nightshift). [MIT license](LICENSE).
@@ -143,3 +154,9 @@ node examples/recheck-1d40d65.mjs report.json
 ```
 
 After Nexus access is restored, adding `--live` spends inference credits and prints a **separate retrospective** for hours 5 and 6 and the ambiguous final review. The command checks the published file digest before sending aggregate summaries, uses the Sonar status recorded during the run, and skips hour 2 because its answer conflicted with the measurements. It never updates the original log, publication or blocked verdict.
+
+### Optional backup for future live reviews
+
+Leave `ROUNDTRIP_BACKUP_MODEL` unset to keep the single-provider path. To opt in, export a supported OpenAI Chat Completions model ID in `ROUNDTRIP_BACKUP_MODEL` and supply `OPENAI_API_KEY` privately before a new live shift. [Example settings](.env.example) are for reference. RoundTrip reads the shell environment. The model ID is recorded to prevent changing reviewers mid-run.
+
+Only an unavailable primary review can trigger the second provider. Omega sends the same aggregate summary to OpenAI. Both providers can incur charges. No row data goes to the backup. A contradictory or invalid vote never triggers a second vote. The logs and report record the primary failure category, backup model, backup attempts and any backup failure. A failed or inconsistent final review still blocks export. Scout and Tirion retain their original requirements. This option did not run during the archived shift or its Kiro recheck.

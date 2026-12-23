@@ -1,0 +1,6 @@
+{
+  "order_id": "text",
+  "zip": "text",
+  "amount": "decimal",
+  "note": "text"
+}

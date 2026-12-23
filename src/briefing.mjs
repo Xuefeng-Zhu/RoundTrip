@@ -330,7 +330,10 @@ function hourlyList(reviews) {
       const label = x.review === "UNCONFIRMED" && reviewLabel(x.reason);
       const detail = label ? " · " + esc(label) : "";
       const retry = x.attempts === 2 ? " · 2 attempts" : "";
-      return `<li>${time}${parts.length ? ` · ${parts.join(" · ")}` : ""} · <strong>${has(x.review) ? esc(x.review) : "Not recorded"}</strong>${detail}${retry}</li>`;
+      const backup = has(x.backupModel)
+        ? " · backup " + esc(x.backupModel)
+        : "";
+      return `<li>${time}${parts.length ? ` · ${parts.join(" · ")}` : ""} · <strong>${has(x.review) ? esc(x.review) : "Not recorded"}</strong>${detail}${retry}${backup}</li>`;
     })
     .join("");
 }
@@ -351,6 +354,8 @@ function footerMarkup(r) {
     " ",
   );
   const top = [mode, r.source, verdict, r.reviewerAction].filter(has);
+  if (has(r.review?.backupModel))
+    top.push("Final backup " + r.review.backupModel);
   const bottom = [
     sonar,
     commit && String(commit).slice(0, 12),

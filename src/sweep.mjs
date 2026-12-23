@@ -1,4 +1,7 @@
-import { requestReview, REVIEW_REASONS as HOURLY_REASONS } from "./review.mjs";
+import {
+  requestReviewWithBackup,
+  REVIEW_REASONS as HOURLY_REASONS,
+} from "./review.mjs";
 import {
   mkdirSync,
   readFileSync,
@@ -132,32 +135,34 @@ function hourlyInput(hour, totals) {
   };
 }
 
-export async function runHourlyReview({ hour, totals, hourlyReview } = {}) {
+function judgeHourly({ output, reason }, expected) {
+  if (reason) return { review: "UNCONFIRMED", reason };
+  const action = typeof output === "string" ? output.trim() : "";
+  if (!HOURLY_ACTIONS.has(action))
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_ACTION };
+  if (action !== expected)
+    return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INCONSISTENCY };
+  return { review: action };
+}
+
+export async function runHourlyReview({
+  hour,
+  totals,
+  hourlyReview,
+  backupReview,
+} = {}) {
   if (!Number.isSafeInteger(hour) || hour < 0 || !validHourlyTotals(totals))
     return { review: "UNCONFIRMED", reason: HOURLY_REASONS.INVALID_INPUT };
   if (typeof hourlyReview !== "function")
     return { review: "UNCONFIRMED", reason: HOURLY_REASONS.UNAVAILABLE };
-  const { output, reason, attempt } = await requestReview(
+  const result = await requestReviewWithBackup(
     hourlyReview,
+    backupReview,
     hourlyInput(hour, totals),
   );
-  const retry = attempt > 1 ? { attempts: attempt } : {};
-  if (reason) return { review: "UNCONFIRMED", reason, ...retry };
-  const action = typeof output === "string" ? output.trim() : "";
-  if (!HOURLY_ACTIONS.has(action))
-    return {
-      review: "UNCONFIRMED",
-      reason: HOURLY_REASONS.INVALID_ACTION,
-      ...retry,
-    };
   const expected = totals.remaining > 0 ? "INVESTIGATE" : "CONTINUE";
-  if (action !== expected)
-    return {
-      review: "UNCONFIRMED",
-      reason: HOURLY_REASONS.INCONSISTENCY,
-      ...retry,
-    };
-  return { review: action, ...retry };
+  const retry = result.attempt > 1 ? { attempts: result.attempt } : {};
+  return { ...judgeHourly(result, expected), ...retry, ...result.trail };
 }
 
 export async function sweep({
@@ -167,6 +172,7 @@ export async function sweep({
   policy,
   log,
   hourlyReview,
+  backupReview,
 } = {}) {
   if (typeof dir !== "string" || dir.length === 0)
     throw new Error("sweep: dir is required");
@@ -231,6 +237,7 @@ export async function sweep({
         hour,
         totals,
         hourlyReview,
+        backupReview,
       });
       log({
         type: "hourly-review",

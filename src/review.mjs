@@ -61,6 +61,56 @@ function classify(error) {
   return REVIEW_REASONS.UNAVAILABLE;
 }
 
+// OpenAI-style model ids only: lowercase, no slashes, colons, spaces or URLs.
+const BACKUP_MODEL = /^[a-z][a-z0-9.-]{1,63}$/;
+export const isBackupModel = (id) =>
+  typeof id === "string" && BACKUP_MODEL.test(id);
+
+const knownReasons = new Set(Object.values(REVIEW_REASONS));
+const isReason = (value) => knownReasons.has(value);
+const isAttempts = (value) => value === 1 || value === 2;
+const TRAIL_CHECKS = Object.entries({
+  primaryReason: isReason,
+  backupModel: isBackupModel,
+  backupAttempts: isAttempts,
+  backupReason: isReason,
+});
+
+// Enum-safe fallback fields. Anything else, including raw errors, is dropped.
+export const reviewTrail = (source) =>
+  Object.fromEntries(
+    TRAIL_CHECKS.filter(([key, valid]) => valid(source?.[key])).map(([key]) => [
+      key,
+      source[key],
+    ]),
+  );
+
+const usableBackup = (backup) =>
+  typeof backup?.ask === "function" && isBackupModel(backup.model);
+
+// Ask the opt-in backup only when the primary gave no answer at all. A
+// disagreeing or invalid primary answer is final: no vote shopping.
+export async function requestReviewWithBackup(
+  ask,
+  backup,
+  summary,
+  wait = sleep,
+) {
+  const primary = await requestReview(ask, summary, wait);
+  if (!primary.reason || !usableBackup(backup))
+    return { ...primary, trail: {} };
+  const second = await requestReview(backup.ask, summary, wait);
+  const trail = reviewTrail({
+    primaryReason: primary.reason,
+    backupModel: backup.model,
+    backupAttempts: second.attempt,
+    backupReason: second.reason,
+  });
+  if (second.reason)
+    return { reason: primary.reason, attempt: primary.attempt, trail };
+  return { output: second.output, attempt: primary.attempt, trail };
+}
+
 // Retry one transient failure. Never repeat an answer to solicit a different vote.
 export async function requestReview(ask, summary, wait = sleep) {
   for (let attempt = 1; ; attempt++) {
