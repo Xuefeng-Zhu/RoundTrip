@@ -97,6 +97,8 @@ export function createBackupReviewer(env = process.env, overrides = {}) {
     retry: false,
   });
   const app = createApp({
+    // requestReview owns retries. The runtime has a separate default retry loop.
+    modelRetry: false,
     providers: [provider],
     agents: [
       backupAgent("reviewer", REVIEWER),
@@ -123,6 +125,8 @@ export function createCrew(env = process.env, overrides = {}) {
     retry: false,
   });
   const app = createApp({
+    // requestReview owns retries. The runtime has a separate default retry loop.
+    modelRetry: false,
     providers: [provider],
     agents: [
       {

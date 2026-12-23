@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBackupReviewer } from "../src/agents.mjs";
+import { createBackupReviewer, createCrew } from "../src/agents.mjs";
 import { hourlySnapshot } from "../src/cli.mjs";
 import { isBackupModel, requestReviewWithBackup } from "../src/review.mjs";
 import { runHourlyReview } from "../src/sweep.mjs";
@@ -291,4 +291,62 @@ test("hourly snapshots drop unsafe fallback values", () => {
   ];
   for (const key of keys) assert.equal(Object.hasOwn(row, key), false);
   assertNoLeak(row);
+});
+
+test("Omega makes at most two HTTP 503 attempts per reviewer and can recover on a streamed answer", async (t) => {
+  // Keep the actual Omega SDK and both providers. Stub only the HTTP transport.
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const body = JSON.parse(options.body);
+    calls.push({ host: new URL(url).hostname, body });
+    if (calls.length !== 4)
+      return Response.json(
+        { error: { message: "unavailable" } },
+        { status: 503 },
+      );
+    const frame = JSON.stringify({
+      id: "local",
+      object: "chat.completion.chunk",
+      model: body.model,
+      choices: [
+        {
+          index: 0,
+          delta: { role: "assistant", content: "CONTINUE" },
+          finish_reason: "stop",
+        },
+      ],
+    });
+    return new Response("data: " + frame + "\n\ndata: [DONE]\n\n", {
+      headers: { "Content-Type": "text/event-stream" },
+    });
+  });
+  const primary = createCrew({ FIREWORKS_API_KEY: "dummy" });
+  const backup = createBackupReviewer({
+    ROUNDTRIP_BACKUP_MODEL: "gpt-4o-mini",
+    OPENAI_API_KEY: "dummy",
+  });
+  const decision = await requestReviewWithBackup(
+    primary.review,
+    backup,
+    { phase: "hourly", hour: 5, ...totals, privateRow: "omitted" },
+    noWait,
+  );
+  assert.deepEqual(
+    calls.map((c) => c.host),
+    [
+      "api.fireworks.ai",
+      "api.fireworks.ai",
+      "api.openai.com",
+      "api.openai.com",
+    ],
+  );
+  assert.ok(
+    calls.every(
+      (c) => c.body.stream && !JSON.stringify(c.body).includes("privateRow"),
+    ),
+  );
+  assert.equal(decision.attempt, 2);
+  assert.equal(decision.trail.primaryReason, "provider-error");
+  assert.equal(decision.trail.backupAttempts, 2);
+  assert.equal(decision.output, "CONTINUE");
 });
