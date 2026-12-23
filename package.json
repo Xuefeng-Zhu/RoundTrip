@@ -16,6 +16,7 @@
     "compare": "node src/cli.mjs demo --adapter all",
     "shift": "node src/cli.mjs shift --out runs/night --minutes 370 --live",
     "morning": "npm run morning:latest && node examples/morning.mjs",
+    "follow-up": "node examples/follow-up.mjs",
     "judge": "node examples/judge.mjs",
     "morning:latest": "node examples/verify-night.mjs && node examples/latest.mjs"
   },

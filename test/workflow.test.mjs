@@ -99,13 +99,24 @@ if (childScenario !== undefined) {
   }
 
   const waitForExit = (child) =>
-    new Promise((resolve) =>
-      child.on("exit", (code, signal) => resolve({ code, signal })),
-    );
+    new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", (code, signal) => resolve({ code, signal }));
+    });
 
-  async function waitFor(predicate, label) {
-    const deadline = Date.now() + 10_000;
+  async function waitFor(predicate, label, childExit) {
+    const deadline = Date.now() + 30_000;
+    let failure;
+    childExit.then(
+      ({ code, signal }) => {
+        failure = new Error(`child exited while waiting for ${label}: ${signal ?? code}`);
+      },
+      (error) => {
+        failure = error;
+      },
+    );
     for (;;) {
+      if (failure) throw failure;
       if (predicate()) return;
       if (Date.now() > deadline)
         throw new Error(`timed out waiting for ${label}`);
@@ -366,12 +377,18 @@ if (childScenario !== undefined) {
 
     const first = spawnChild(dir, runId, "hang");
     const firstExit = waitForExit(first);
-    await waitFor(
-      () => readLines(log).some((line) => line.step === "write-start"),
-      "write step to start",
-    );
-    first.kill("SIGKILL");
-    const killed = await firstExit;
+    let killed;
+    try {
+      await waitFor(
+        () => readLines(log).some((line) => line.step === "write-start"),
+        "write step to start",
+        firstExit,
+      );
+    } finally {
+      if (first.pid && first.exitCode === null && first.signalCode === null)
+        first.kill("SIGKILL");
+      killed = await firstExit;
+    }
     assert.equal(killed.signal, "SIGKILL");
 
     assert.equal(

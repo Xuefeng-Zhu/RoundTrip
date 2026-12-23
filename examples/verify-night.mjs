@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { createReadStream, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
+import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { createGunzip } from "node:zlib";
 
 const ADAPTERS = ["exceljs", "json", "pandas"];
@@ -164,7 +167,7 @@ function validateConfig(run, report) {
   );
 }
 
-function validateRunIdentity(bundle, run, report) {
+export function validateRunIdentity(bundle, run, report) {
   check(
     typeof run?.runId === "string" && run.runId && report?.runId === run.runId,
     "runId mismatch",
@@ -174,6 +177,21 @@ function validateRunIdentity(bundle, run, report) {
       run.runId === bundle.runId && report.runId === bundle.runId,
       `${bundle.label}: runId mismatch`,
     );
+  if (!bundle.runtime) return;
+  check(
+    isDeepStrictEqual(run.config?.runtime, bundle.runtime) &&
+      isDeepStrictEqual(report.runtime, bundle.runtime),
+    "run/report runtime mismatch",
+  );
+  check(run.config.minutes === 370, "expected 370 minutes");
+  check(
+    isCount(report.shift?.elapsedMs) && report.shift.elapsedMs >= 22_200_000,
+    "shift elapsedMs too short",
+  );
+  check(
+    run.inputDigest === bundle.digests["original.csv"],
+    "inputDigest mismatch",
+  );
 }
 
 function validateRevision(bundle, run, report) {
@@ -398,7 +416,11 @@ function processSweepEvent(state, event, ts) {
   else acceptHourlyEvent(state, event);
 }
 
-function processEvent(event, state) {
+export function processEvent(event, state) {
+  if (state.runtime) {
+    check(event?.runId === state.runId, "event runId mismatch");
+    check(isDeepStrictEqual(event.runtime, state.runtime), "event runtime mismatch");
+  }
   if (event?.type === "checkpoint") return;
   check(
     event?.runId === state.runId && validTime(event.ts),
@@ -422,8 +444,7 @@ function processEvent(event, state) {
   if (event.type === "completed") state.completed += 1;
 }
 
-async function scanEvents(eventsFile, state) {
-  const stream = createReadStream(eventsFile);
+async function scanEvents(stream, state) {
   const input = stream.pipe(createGunzip());
   stream.on("error", (error) => input.destroy(error));
   for await (const line of createInterface({ input, crlfDelay: Infinity }))
@@ -466,7 +487,12 @@ function compareHourly(bundle, report, state) {
       snapshot.review === bundle.hourlyActions[index],
       `${bundle.label}: hourly review action mismatch`,
     );
-    if (snapshot.reason !== undefined)
+    if (bundle.runtime && index > 0)
+      check(
+        Date.parse(snapshot.ts) > Date.parse(state.hourly[index - 1].ts),
+        "hourly reviews must be chronological",
+      );
+    if (bundle.runtime || snapshot.reason !== undefined)
       checkReason(bundle, index, snapshot.reason, "hourly-review");
   });
   if (!bundle.hasHourlyReport) return;
@@ -549,32 +575,46 @@ function printReport(bundle, report, state) {
   );
 }
 
-function verifyDigests(dir, digests) {
-  for (const name of ["run.json", "report.json", "events.jsonl.gz"])
+const CORE_FILES = ["run.json", "report.json", "events.jsonl.gz"];
+export const FOLLOW_FILES = Object.freeze([
+  ...CORE_FILES,
+  "original.csv",
+  "proposed-policy.json",
+  "original.html",
+]);
+
+function verifyDigests(read, { digests, runtime }) {
+  for (const name of runtime ? FOLLOW_FILES : CORE_FILES)
     check(
       typeof digests?.[name] === "string" &&
         createHash("sha256")
-          .update(readFileSync(join(dir, name)))
+          .update(read(name))
           .digest("hex") === digests[name],
       `archive digest mismatch: ${name}`,
     );
 }
 
-async function verifyBundle(bundle) {
+export async function verifyBundle(bundle, assets) {
   check(
     /^[0-9a-f]{7}$/.test(bundle.label) &&
       bundle.dir === `night-${bundle.label}`,
     "archive label must be its short commit SHA",
   );
   const dir = join(import.meta.dirname, "..", "evidence", bundle.dir);
-  verifyDigests(dir, bundle.digests);
-  const run = JSON.parse(readFileSync(join(dir, "run.json"), "utf8")),
-    report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
+  const read = (name) => (assets ? assets[name] : readFileSync(join(dir, name)));
+  verifyDigests(read, bundle);
+  const run = JSON.parse(read("run.json")),
+    report = JSON.parse(read("report.json"));
   validateStatic(bundle, run, report);
   const state = initialState(run.runId);
-  await scanEvents(join(dir, "events.jsonl.gz"), state);
+  state.runtime = bundle.runtime;
+  const stream = assets
+    ? Readable.from([assets["events.jsonl.gz"]])
+    : createReadStream(join(dir, "events.jsonl.gz"));
+  await scanEvents(stream, state);
   validateFinalState(bundle, report, state);
   printReport(bundle, report, state);
+  return report;
 }
 
 async function main() {
@@ -585,9 +625,11 @@ async function main() {
   for (const bundle of BUNDLES) await verifyBundle(bundle);
 }
 
-main().catch(() => {
-  console.error(
-    "Verification failed. Check the bundled evidence and rerun without arguments.",
-  );
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(() => {
+    console.error(
+      "Verification failed. Check the bundled evidence and rerun without arguments.",
+    );
+    process.exitCode = 1;
+  });
+}
