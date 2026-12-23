@@ -36,7 +36,6 @@ const ENV = Object.fromEntries(
   Object.entries({
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    TMPDIR: process.env.TMPDIR,
     SYSTEMROOT: process.env.SYSTEMROOT,
     ROUNDTRIP_SONAR_PROJECT: "",
   }).filter(([, value]) => value !== undefined),

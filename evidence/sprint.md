@@ -6,7 +6,7 @@ The [overnight run](night-1d40d65/) used revision [1d40d65](https://github.com/X
 
 ## What happened during the follow-up
 
-A local build harness used the project's [Omega workflow](../src/workflow.mjs). Each task started from a separate export of [e1c7363](https://github.com/Xuefeng-Zhu/RoundTrip/commit/e1c7363). The scope step hashed the task and snapshotted the modules. The worker received that task, and Omega ran Node's syntax check on each changed module. The [log](sprint.jsonl) selects the handoff, worker result, checked hashes and completion events. Hashes refer to pre-integration worker output. Raw transcripts and local paths stay private.
+A local build harness used the project's [Omega workflow](../src/workflow.mjs). Each of the first three assignments started from a separate export of [e1c7363](https://github.com/Xuefeng-Zhu/RoundTrip/commit/e1c7363). The scope step hashed the task and snapshotted the modules. The worker received that task, and Omega ran Node's syntax check on each changed module. The [log](sprint.jsonl) selects the handoff, worker result, checked hashes and completion events. Hashes refer to pre-integration worker output. Raw transcripts and local paths stay private.
 
 | Task | Omega worker | Outcome |
 | --- | --- | --- |
@@ -16,6 +16,10 @@ A local build harness used the project's [Omega workflow](../src/workflow.mjs). 
 | Review interruptions | Kiro CLI, Claude Opus 5.5 | [Opt-in secondary review](../src/review.mjs) and [offline tests](../test/fallback.test.mjs) |
 
 The supervisor explicitly reassigned the first task. Matching prompt digests connect its two attempts. Codex integrated the edits, shortened the demonstration sweep, pinned the backup model on resume, packaged the newspaper and its assets, and handled acceptance, documentation, CI and release. The team claims the **Better** collaboration tier. Tirion did not write every change.
+
+## The gate caught three problems
+
+[PR #4](https://github.com/Xuefeng-Zhu/RoundTrip/pull/4) passed acceptance on [183204a](https://github.com/Xuefeng-Zhu/RoundTrip/commit/183204a), but [Omega blocked the merge](https://github.com/Xuefeng-Zhu/RoundTrip/actions/runs/51247400050/job/158298239152) after Sonar returned ERROR for that exact head. A local Omega check confirmed the same blocked verdict before handing the three findings to Kiro Opus 5.5 in an export of that commit. The worker removed temporary directory forwarding, changed license line trimming and added a generic print font. Codex updated the HTML digest for the single CSS change and gave the skipped push job a distinct name. The Sonar quality gate stayed unchanged.
 
 ## Merge checks
 

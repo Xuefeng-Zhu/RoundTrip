@@ -24,7 +24,9 @@ const licenses = ["Chomsky", "Newsreader"]
       input(name + ".txt")
         .toString()
         .replace(/\r/g, "")
-        .replace(/[ \t]+$/gm, "")
+        .split("\n")
+        .map((line) => line.trimEnd())
+        .join("\n")
         .replace(/--/g, "—")
         .trim(),
   )

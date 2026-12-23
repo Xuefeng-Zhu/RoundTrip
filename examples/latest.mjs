@@ -64,7 +64,7 @@ const page = printEdition(html, report).replace(
 const published = addInsert(page);
 assert.equal(
   digest(published),
-  "abcb79395a72f5606665fc79231af9217309e986a6f8bcc125306211d302740e",
+  "60566f7fe6dcd05529bcd274ab65418970e1fac3b1b073eb228078a7486c70bd",
 );
 mkdirSync(output, { recursive: true });
 for (const name of [
